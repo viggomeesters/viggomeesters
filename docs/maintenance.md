@@ -18,11 +18,11 @@ The query in [`tools/activity-card/query.graphql`](../tools/activity-card/query.
 One loop takes 18 seconds:
 
 1. The name drops in as letter blocks, as on the site.
-2. A small crane drives along the ground line and sets down one tower per week. The blocks tumble from its hook, bounce once, and each tower sways briefly after landing.
+2. A small truck drives along the ground line. Behind its tailgate the blocks hop off and stack up from the ground, one tower per week, and each tower sways briefly once it stands.
 3. Meanwhile the three numbers roll up like an odometer, from zero to their real value.
-4. A flag lands on the busiest week. The finished card stays for about ten seconds, then the blocks fade out ahead of the crane's next pass.
+4. A flag lands on the busiest week. The finished card stays for about ten seconds, then the blocks fade out ahead of the truck's next pass.
 
-It is plain CSS inside the SVG, which GitHub plays in a README image; there is no script and no GIF. The animation plays for every reader, also with reduced motion enabled; that is the owner's choice of 13 December 2026, and the card has no `prefers-reduced-motion` rule. While the numbers roll, the real values are not readable; they are always in the image description. Without animation support the finished card with the real numbers is shown still and the crane stays out of view.
+It is plain CSS inside the SVG, which GitHub plays in a README image; there is no script and no GIF. The animation plays for every reader, also with reduced motion enabled; that is the owner's choice of 13 December 2026, and the card has no `prefers-reduced-motion` rule. While the numbers roll, the real values are not readable; they are always in the image description. Without animation support the finished card with the real numbers is shown still and the truck stays out of view.
 
 ### Refresh
 
