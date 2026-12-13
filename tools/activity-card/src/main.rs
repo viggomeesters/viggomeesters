@@ -2,7 +2,7 @@
 //!
 //! Input: the JSON answer to `query.graphql`. Output: `activity.svg`, an
 //! animated card in the toy-block style of viggomeesters.com: the name in
-//! letter blocks, odometer numbers and a crane that builds the year. The query asks
+//! letter blocks, odometer numbers and a truck that delivers the year. The query asks
 //! for daily contribution counts and the language sizes of public, owned,
 //! non-fork repositories. It requests no repository names, so none can end up
 //! in the card.
@@ -317,30 +317,31 @@ fn block(svg: &mut String, x: f64, y: f64, w: f64, h: f64, r: f64, colours: (&st
     );
 }
 
-/// Length of one animation loop, the moment the crane starts and how long it drives.
+/// Length of one animation loop, the moment the truck starts and how long it drives.
 const LOOP: f64 = 18.0;
-const CRANE_START: f64 = 1.3;
-const CRANE_DRIVE: f64 = 5.0;
-/// Where the crane's hook starts, left of the card, and how high it hangs above the ground.
-const CRANE_FROM: f64 = -70.0;
-const HOOK: usize = 100;
+const TRUCK_START: f64 = 1.3;
+const TRUCK_DRIVE: f64 = 5.0;
+/// Where the truck's tailgate starts, left of the card.
+const TRUCK_FROM: f64 = -60.0;
 
 const NAME: [&str; 2] = ["VIGGO", "MEESTERS"];
 const LETTER: f64 = 44.0;
 const TILE_TOP: usize = PAD + 44 + 16;
-const GROUND: usize = TILE_TOP + 82 + 46 + MAX_BLOCKS * BLOCK;
+const GROUND: usize = TILE_TOP + 82 + 32 + MAX_BLOCKS * BLOCK;
 const HEIGHT: usize = GROUND + 93;
 
 const STYLE: &str = r#"<style>
 .b{transform-box:fill-box;transform-origin:center;animation:drop 18s ease-out infinite backwards}
 .t{animation:pop 18s ease-out infinite backwards}
 .w{transform-box:view-box;animation:sway 18s ease-in-out infinite backwards}
-.c{animation:crane 18s linear infinite}
+.s{transform-box:fill-box;transform-origin:center;animation:toss 18s ease-out infinite backwards}
+.c{animation:drive 18s linear infinite}
 .r{animation:roll 18s cubic-bezier(.15,.6,.3,1) infinite}
 @keyframes drop{0%{opacity:0;transform:translateY(var(--d)) rotate(var(--r));animation-timing-function:cubic-bezier(.5,0,1,.6)}.3%{opacity:1}2.2%{transform:translateY(0) rotate(0deg)}2.8%{transform:translateY(-3px) rotate(0deg)}3.4%,88%{opacity:1;transform:translateY(0) rotate(0deg)}92%,100%{opacity:0;transform:translateY(8px) rotate(0deg)}}
 @keyframes pop{0%{transform:translateY(6px)}3%{transform:translateY(-3px)}5%,100%{transform:translateY(0)}}
 @keyframes sway{0%,6%,100%{transform:rotate(0deg)}1.5%{transform:rotate(2.5deg)}3%{transform:rotate(-1.8deg)}4.5%{transform:rotate(1deg)}}
-@keyframes crane{0%,P0%{transform:translateX(X0px)}P1%,100%{transform:translateX(X1px)}}
+@keyframes toss{0%{opacity:0;transform:translateY(var(--d)) rotate(var(--r));animation-timing-function:cubic-bezier(.2,.9,.3,1)}.3%{opacity:1}2.2%{transform:translateY(-4px) rotate(0deg)}3%,88%{opacity:1;transform:translateY(0) rotate(0deg)}92%,100%{opacity:0;transform:translateY(8px) rotate(0deg)}}
+@keyframes drive{0%,P0%{transform:translateX(X0px)}P1%,100%{transform:translateX(X1px)}}
 @keyframes roll{0%,P0%{transform:translateY(var(--h))}P1%,100%{transform:translateY(0)}}
 </style>
 "#;
@@ -350,9 +351,9 @@ fn tilt(a: usize, b: usize) -> i64 {
     ((a * 37 + b * 53) % 41) as i64 - 20
 }
 
-/// The moment the crane's hook is above `x`.
-fn hook_time(x: f64, crane_to: f64) -> f64 {
-    CRANE_START + (x - CRANE_FROM) / (crane_to - CRANE_FROM) * CRANE_DRIVE
+/// The moment the truck's tailgate passes `x`.
+fn tail_time(x: f64, truck_to: f64) -> f64 {
+    TRUCK_START + (x - TRUCK_FROM) / (truck_to - TRUCK_FROM) * TRUCK_DRIVE
 }
 
 /// One number as an odometer: every digit is a strip that rolls down to its
@@ -398,25 +399,28 @@ fn odometer(svg: &mut String, value: &str, x: f64, baseline: f64, clip: usize) {
     svg.push_str("</g>\n");
 }
 
-/// The crane, drawn with its hook at x = 0 and the ground at y = 0.
-fn crane(svg: &mut String) {
-    let (yellow, orange) = (BLOCKS[0].0, BLOCKS[3].0);
-    let top = -(HOOK as i64) - 26;
-    let jib = -(HOOK as i64) - 14;
+/// The truck, drawn with its tailgate at x = 0 and the ground at y = 0, driving right.
+fn truck(svg: &mut String) {
+    let cargo: String = [(3, 1), (12, 2), (21, 5)]
+        .iter()
+        .map(|(x, colour)| {
+            format!(
+                r#"<rect x="{x}" y="-19" width="8" height="8" rx="2" fill="{}" stroke-width="1"/>"#,
+                BLOCKS[*colour].0
+            )
+        })
+        .collect();
     let _ = writeln!(
         svg,
-        r#"<g transform="translate(0 {GROUND})"><g class="c" transform="translate(-400 0)" stroke="{INK}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
-<path d="M33 {top} L-5 {jib} M33 {top} L48 {jib}" fill="none" stroke-width="1"/>
-<rect x="30" y="{top}" width="6" height="{}" fill="{yellow}"/>
-<rect x="-6" y="{jib}" width="56" height="5" rx="1" fill="{yellow}"/>
-<path d="M0 {} V-{}" fill="none"/>
-<path d="M-3 -{HOOK} h6 v4 h-6 z" fill="{INK}"/>
-<rect x="19" y="-14" width="30" height="11" rx="3" fill="{orange}"/>
-<circle cx="26" cy="-3" r="3.5" fill="{INK}"/><circle cx="42" cy="-3" r="3.5" fill="{INK}"/>
+        r#"<g transform="translate(0 {GROUND})"><g class="c" transform="translate(-400 0)" stroke="{INK}" stroke-width="1.5" stroke-linejoin="round">
+{cargo}
+<rect x="0" y="-11" width="31" height="5" rx="1" fill="{INK}"/>
+<rect x="31" y="-23" width="17" height="17" rx="4" fill="{}"/>
+<rect x="38" y="-20" width="7" height="7" rx="1.5" fill="{}" stroke-width="1"/>
+<circle cx="8" cy="-3.5" r="4" fill="{INK}"/><circle cx="39" cy="-3.5" r="4" fill="{INK}"/>
+<circle cx="8" cy="-3.5" r="1.2" fill="{PAPER}" stroke="none"/><circle cx="39" cy="-3.5" r="1.2" fill="{PAPER}" stroke="none"/>
 </g></g>"#,
-        -top - 12,
-        jib + 5,
-        HOOK
+        BLOCKS[3].0, BLOCKS[4].0
     );
 }
 
@@ -424,7 +428,7 @@ fn render(card: &Card) -> String {
     let columns = card.towers.len().max(1);
     let inner = (columns * STEP - (STEP - BLOCK)).max(700);
     let width = inner + 2 * PAD;
-    let crane_to = width as f64 + 20.0;
+    let truck_to = width as f64 + 20.0;
     let stats = [
         (thousands(card.total), "contributions in the past year"),
         (
@@ -441,13 +445,13 @@ fn render(card: &Card) -> String {
         stats[0].0, stats[1].0, stats[2].0
     );
     let style = STYLE
-        .replace("P0", &format!("{:.2}", CRANE_START / LOOP * 100.0))
+        .replace("P0", &format!("{:.2}", TRUCK_START / LOOP * 100.0))
         .replace(
             "P1",
-            &format!("{:.2}", (CRANE_START + CRANE_DRIVE) / LOOP * 100.0),
+            &format!("{:.2}", (TRUCK_START + TRUCK_DRIVE) / LOOP * 100.0),
         )
-        .replace("X0", &format!("{CRANE_FROM:.0}"))
-        .replace("X1", &format!("{crane_to:.0}"));
+        .replace("X0", &format!("{TRUCK_FROM:.0}"))
+        .replace("X1", &format!("{truck_to:.0}"));
 
     let mut svg = String::new();
     let _ = write!(
@@ -516,14 +520,15 @@ fn render(card: &Card) -> String {
         );
     }
 
-    // Skyline: the crane sets down one tower per week, one colour per month.
+    // Skyline: the truck drops off one tower per week, one colour per month. Blocks
+    // hop off at ground level behind the tailgate and stack up.
     for (column, tower) in card.towers.iter().enumerate() {
         if tower.blocks == 0 {
             continue;
         }
         let x = (PAD + column * STEP) as f64;
         let centre = x + BLOCK as f64 / 2.0;
-        let arrival = hook_time(centre, crane_to);
+        let arrival = tail_time(centre, truck_to);
         let _ = writeln!(
             svg,
             r#"<g class="w" style="transform-origin:{centre:.1}px {GROUND}px;animation-delay:{:.2}s">"#,
@@ -533,9 +538,9 @@ fn render(card: &Card) -> String {
             let top = GROUND - (level + 1) * BLOCK;
             let _ = write!(
                 svg,
-                r#"<g class="b" style="animation-delay:{:.2}s;--d:-{}px;--r:{}deg">"#,
+                r#"<g class="s" style="animation-delay:{:.2}s;--d:{}px;--r:{}deg">"#,
                 arrival + level as f64 * 0.05,
-                top.saturating_sub(GROUND - HOOK).max(6),
+                level * BLOCK,
                 tilt(column, level)
             );
             block(
@@ -566,7 +571,7 @@ fn render(card: &Card) -> String {
         svg,
         r#"<rect x="{PAD}" y="{GROUND}" width="{inner}" height="2" fill="{INK}"/>"#
     );
-    crane(&mut svg);
+    truck(&mut svg);
     for (index, label) in &card.month_labels {
         let _ = writeln!(
             svg,
@@ -740,7 +745,7 @@ mod tests {
         assert!(!svg.contains("A&B"));
         assert!(!svg.contains("NaN") && !svg.contains("inf\""));
         assert_eq!(
-            svg.matches(r#"<g class="b""#).count(),
+            svg.matches(r#"<g class="s""#).count(),
             5,
             "one group per block"
         );
@@ -793,9 +798,9 @@ mod tests {
     }
 
     #[test]
-    fn crane_reaches_columns_in_order() {
-        let (early, late) = (hook_time(30.0, 900.0), hook_time(800.0, 900.0));
-        assert!(CRANE_START < early && early < late && late < CRANE_START + CRANE_DRIVE);
+    fn truck_reaches_columns_in_order() {
+        let (early, late) = (tail_time(30.0, 900.0), tail_time(800.0, 900.0));
+        assert!(TRUCK_START < early && early < late && late < TRUCK_START + TRUCK_DRIVE);
     }
 
     #[test]
