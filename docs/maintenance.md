@@ -2,15 +2,19 @@
 
 ## Activity card
 
-The card on the profile is a committed snapshot, drawn by the small Rust program in [`tools/activity-card`](../tools/activity-card). It comes in two variants, `assets/activity-dark.svg` and `assets/activity-light.svg`; the README lets GitHub pick the one that matches the reader's colour scheme. There is no hosted process, GitHub Action or scheduled refresh.
+The card on the profile is a committed snapshot, `assets/activity.svg`, drawn by the small Rust program in [`tools/activity-card`](../tools/activity-card). It uses the toy-block look and palette of [viggomeesters.com](https://viggomeesters.com): a paper background, pastel blocks with a darker bottom edge. The same card is shown on light and dark GitHub themes. There is no hosted process, GitHub Action or scheduled refresh.
 
 ### What it shows
 
 - **Contributions in the past year, longest streak and busiest day** come from GitHub's contribution calendar. Contributions are attributed activity of every kind (commits, pull requests, issues, reviews), not a commit count. The calendar can include private contributions, which the public profile already shows as anonymous daily counts while the profile setting "Private contributions" is on (verified on 13 December 2026: the public page reports the same total). If that setting is turned off, do not refresh the card from an owner token.
-- **Calendar shades** are quartiles of the active days in the period, so the four shades are spread across ordinary days. GitHub's own levels are relative to the busiest day, which flattens the picture when one day is extreme.
+- **The skyline** has one tower per week, coloured by month. A tower is one to seven blocks high: the active weeks of the period are split into seven equally large groups by their weekly total. GitHub's own levels are relative to the busiest day, which flattens the picture when one day is extreme.
 - **Languages** are byte shares across public, owned, non-fork repositories. They describe repository contents, not proficiency or time spent.
 
 The query in [`tools/activity-card/query.graphql`](../tools/activity-card/query.graphql) asks for daily counts and language sizes only. It requests no repository names, so none can appear in the card.
+
+### Animation
+
+The blocks drop into place from left to right, stay for about twelve seconds, fade out and start again. It is plain CSS inside the SVG, which GitHub plays in a README image; there is no script and no GIF. Without animation support, and for readers who ask for reduced motion (`prefers-reduced-motion`), the finished card is shown still. The three numbers never disappear.
 
 ### Refresh
 
@@ -18,15 +22,15 @@ The query in [`tools/activity-card/query.graphql`](../tools/activity-card/query.
 scripts/refresh.sh
 ```
 
-This fetches the data with the existing `gh` login, renders both variants into `assets/` and prints the three headline numbers. Then:
+This fetches the data with the existing `gh` login, renders the card into `assets/` and prints the three headline numbers. Then:
 
 1. Update the numbers in the image description and the snapshot date in `README.md`.
 2. Run `scripts/check.sh`.
-3. Look at both variants in a browser, on a dark and a light background.
+3. Look at the card in a browser, on a dark and a light background, and watch one full animation loop.
 4. Review the diff through an Issue and a pull request.
 
 Enable the pre-push hook once per clone with `git config core.hooksPath .githooks`; it runs `scripts/check.sh`. Do not create a token or widen scopes for a refresh. Build output goes to `~/.cache/viggomeesters/`, outside the repository.
 
 ### History
 
-Until 13 December 2026 the profile showed a render of lowlighter/Metrics v3.34 with a local public-only patch. That render, its patch and its licence notice were removed when this card replaced it; they remain in the Git history.
+Until 13 December 2026 the profile showed a render of lowlighter/Metrics v3.34 with a local public-only patch. That render, its patch and its licence notice were removed when an own card replaced it; they remain in the Git history. The first own card was a flat calendar in a dark and a light variant; the animated block card replaced it the same day.

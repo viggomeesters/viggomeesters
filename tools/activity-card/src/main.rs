@@ -1,9 +1,10 @@
 //! Renders the public GitHub activity card for the profile README.
 //!
-//! Input: the JSON answer to `query.graphql`. Output: `activity-dark.svg` and
-//! `activity-light.svg`. The query asks for daily contribution counts and the
-//! language sizes of public, owned, non-fork repositories. It requests no
-//! repository names, so none can end up in the card.
+//! Input: the JSON answer to `query.graphql`. Output: `activity.svg`, an
+//! animated card in the toy-block style of viggomeesters.com. The query asks
+//! for daily contribution counts and the language sizes of public, owned,
+//! non-fork repositories. It requests no repository names, so none can end up
+//! in the card.
 
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -52,7 +53,6 @@ struct Week {
 #[serde(rename_all = "camelCase")]
 struct Day {
     date: String,
-    weekday: usize,
     contribution_count: u64,
 }
 
@@ -84,36 +84,25 @@ struct LanguageNode {
     name: String,
 }
 
-struct Theme {
-    name: &'static str,
-    text: &'static str,
-    muted: &'static str,
-    /// Calendar colours from no activity to the busiest quarter of active days.
-    levels: [&'static str; 5],
-    accent: &'static str,
-    rest: &'static str,
-}
+/// Palette of viggomeesters.com: each block has a face and a darker bottom edge.
+const BLOCKS: [(&str, &str); 6] = [
+    ("#fbd54d", "#d6b030"), // yellow
+    ("#b4a1e5", "#9480c9"), // purple
+    ("#9dca9a", "#7cab79"), // green
+    ("#f89877", "#d87755"), // orange
+    ("#a0cfe5", "#7db0c8"), // blue
+    ("#efb4c9", "#d093aa"), // pink
+];
+const PAPER: &str = "#f7f6ee";
+const INK: &str = "#242621";
+const SOFT_INK: &str = "#51534c";
+const REST: (&str, &str) = ("#dddbd0", "#c4c2b6");
 
-const DARK: Theme = Theme {
-    name: "dark",
-    text: "#e6edf3",
-    muted: "#8b949e",
-    levels: ["#161b22", "#134e4a", "#0f766e", "#14b8a6", "#5eead4"],
-    accent: "#2dd4bf",
-    rest: "#30363d",
-};
-
-const LIGHT: Theme = Theme {
-    name: "light",
-    text: "#1f2328",
-    muted: "#59636e",
-    levels: ["#ebedf0", "#99f6e4", "#2dd4bf", "#0d9488", "#115e59"],
-    accent: "#0d9488",
-    rest: "#d1d9e0",
-};
-
-const CELL: usize = 13;
-const STEP: usize = 16;
+const PAD: usize = 28;
+const BLOCK: usize = 13;
+const STEP: usize = 15;
+/// Tallest tower, in blocks.
+const MAX_BLOCKS: usize = 7;
 const TOP_LANGUAGES: usize = 5;
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -124,36 +113,42 @@ struct Share {
     fraction: f64,
 }
 
+struct Tower {
+    blocks: usize,
+    month: usize,
+}
+
 struct Card {
     total: u64,
     longest_streak: u64,
     busiest_day: u64,
-    /// Per week: (weekday row, shade level).
-    weeks: Vec<Vec<(usize, usize)>>,
+    towers: Vec<Tower>,
     month_labels: Vec<(usize, &'static str)>,
     shares: Vec<Share>,
     rest_fraction: f64,
 }
 
-/// Quartile boundaries of the active days. GitHub's own levels are relative
-/// to the busiest day, which flattens the calendar when one day is extreme;
-/// quartiles of the active days spread the four shades. A day gets a darker
-/// shade only when it is strictly above a boundary, so tied boundaries never
-/// push an ordinary day to the top.
-fn quartiles(counts: impl IntoIterator<Item = u64>) -> [u64; 3] {
-    let mut active: Vec<u64> = counts.into_iter().filter(|c| *c > 0).collect();
+/// Boundaries that split the active values into `parts` equal groups. GitHub's
+/// own levels are relative to the busiest day, which flattens the picture when
+/// one day is extreme; boundaries of the active values spread the heights.
+fn boundaries(values: impl IntoIterator<Item = u64>, parts: usize) -> Vec<u64> {
+    let mut active: Vec<u64> = values.into_iter().filter(|v| *v > 0).collect();
     active.sort_unstable();
     if active.is_empty() {
-        return [0; 3];
+        return Vec::new();
     }
-    [1, 2, 3].map(|q| active[(active.len() * q / 4).min(active.len() - 1)])
+    (1..parts)
+        .map(|k| active[(active.len() * k / parts).min(active.len() - 1)])
+        .collect()
 }
 
-fn level_index(count: u64, quartiles: [u64; 3]) -> usize {
-    if count == 0 {
+/// Height of a value: 0 for nothing, otherwise 1 plus the number of boundaries
+/// it is strictly above, so tied boundaries never lift an ordinary value.
+fn height(value: u64, boundaries: &[u64]) -> usize {
+    if value == 0 {
         0
     } else {
-        1 + quartiles.iter().filter(|q| count > **q).count()
+        1 + boundaries.iter().filter(|b| value > **b).count()
     }
 }
 
@@ -199,25 +194,19 @@ fn escape(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// A month label sits above the first week that starts in that month. Labels
-/// closer than three weeks to the previous one are dropped to avoid overlap.
-fn month_labels(weeks: &[Week]) -> Vec<(usize, &'static str)> {
+/// A month label sits under the first week that starts in that month. Labels
+/// closer than three weeks to the previous one, in the first column or in the
+/// last two columns are dropped to avoid overlap and clipping.
+fn month_labels(months: &[usize]) -> Vec<(usize, &'static str)> {
     let mut labels: Vec<(usize, &'static str)> = Vec::new();
     let mut previous = None;
-    for (index, week) in weeks.iter().enumerate() {
-        let Some(month) = week
-            .contribution_days
-            .first()
-            .and_then(|d| month_of(&d.date))
-        else {
-            continue;
-        };
-        if previous != Some(month) {
-            let has_room = index > 0 && index + 2 < weeks.len();
+    for (index, month) in months.iter().enumerate() {
+        if previous != Some(*month) {
+            let has_room = index > 0 && index + 2 < months.len();
             if has_room && labels.last().is_none_or(|(at, _)| index - at >= 3) {
-                labels.push((index, MONTHS[month]));
+                labels.push((index, MONTHS[*month]));
             }
-            previous = Some(month);
+            previous = Some(*month);
         }
     }
     labels
@@ -249,37 +238,90 @@ fn language_shares(repositories: &[Repository]) -> (Vec<Share>, f64) {
 fn build(user: &User) -> Card {
     let calendar = &user.contributions_collection.contribution_calendar;
     let days = || calendar.weeks.iter().flat_map(|w| &w.contribution_days);
+    let week_totals: Vec<u64> = calendar
+        .weeks
+        .iter()
+        .map(|w| {
+            w.contribution_days
+                .iter()
+                .map(|d| d.contribution_count)
+                .sum()
+        })
+        .collect();
+    let bounds = boundaries(week_totals.iter().copied(), MAX_BLOCKS);
+    let mut month = 0;
+    let towers: Vec<Tower> = calendar
+        .weeks
+        .iter()
+        .zip(&week_totals)
+        .map(|(week, total)| {
+            // A week without a readable date keeps the month of the week before it.
+            month = week
+                .contribution_days
+                .first()
+                .and_then(|d| month_of(&d.date))
+                .unwrap_or(month);
+            Tower {
+                blocks: height(*total, &bounds),
+                month,
+            }
+        })
+        .collect();
+    let months: Vec<usize> = towers.iter().map(|t| t.month).collect();
     let (shares, rest_fraction) = language_shares(&user.repositories.nodes);
-    let quartiles = quartiles(days().map(|d| d.contribution_count));
     Card {
         total: calendar.total_contributions,
         longest_streak: longest_streak(days().map(|d| d.contribution_count)),
         busiest_day: days().map(|d| d.contribution_count).max().unwrap_or(0),
-        weeks: calendar
-            .weeks
-            .iter()
-            .map(|week| {
-                week.contribution_days
-                    .iter()
-                    .map(|d| {
-                        (
-                            d.weekday.min(6),
-                            level_index(d.contribution_count, quartiles),
-                        )
-                    })
-                    .collect()
-            })
-            .collect(),
-        month_labels: month_labels(&calendar.weeks),
+        towers,
+        month_labels: month_labels(&months),
         shares,
         rest_fraction,
     }
 }
 
-fn render(card: &Card, theme: &Theme) -> String {
-    let width = (card.weeks.len().max(1) * STEP - (STEP - CELL)).max(600);
-    let height = 300;
-    let font = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif";
+/// Segment widths that fill `usable` exactly: small shares get a visible
+/// minimum and the larger ones give up that room in proportion.
+fn bar_widths(fractions: impl IntoIterator<Item = f64>, usable: f64) -> Vec<f64> {
+    const MIN: f64 = 6.0;
+    let raw: Vec<f64> = fractions.into_iter().map(|f| f * usable).collect();
+    let lifted: f64 = raw.iter().filter(|w| **w < MIN).map(|w| MIN - w).sum();
+    let large: f64 = raw.iter().filter(|w| **w >= MIN).sum();
+    let scale = if large > 0.0 {
+        ((large - lifted) / large).max(0.0)
+    } else {
+        1.0
+    };
+    raw.iter()
+        .map(|w| if *w < MIN { MIN } else { w * scale })
+        .collect()
+}
+
+/// One toy block: a darker rounded base with the face a few pixels shorter.
+fn block(svg: &mut String, x: f64, y: f64, w: f64, h: f64, r: f64, colours: (&str, &str)) {
+    let _ = writeln!(
+        svg,
+        r#"<rect x="{x:.1}" y="{y:.1}" width="{w:.1}" height="{h:.1}" rx="{r}" fill="{}"/><rect x="{x:.1}" y="{y:.1}" width="{w:.1}" height="{:.1}" rx="{r}" fill="{}"/>"#,
+        colours.1,
+        h - (h / 6.0).clamp(2.0, 5.0),
+        colours.0
+    );
+}
+
+const STYLE: &str = r#"<style>
+.b{animation:drop 14s cubic-bezier(.3,1.3,.5,1) infinite backwards}
+.t{animation:pop 14s ease-out infinite backwards}
+@keyframes drop{0%{opacity:0;transform:translateY(-70px)}1%{opacity:1}5%{transform:translateY(0)}6%{transform:translateY(-3px)}7%,90%{opacity:1;transform:translateY(0)}94%,100%{opacity:0;transform:translateY(10px)}}
+@keyframes pop{0%{transform:translateY(6px)}3%{transform:translateY(-3px)}5%,100%{transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){.b,.t{animation:none}}
+</style>
+"#;
+
+fn render(card: &Card) -> String {
+    let columns = card.towers.len().max(1);
+    let inner = (columns * STEP - (STEP - BLOCK)).max(600);
+    let width = inner + 2 * PAD;
+    let height = 326;
     let stats = [
         (thousands(card.total), "contributions in the past year"),
         (
@@ -292,102 +334,113 @@ fn render(card: &Card, theme: &Theme) -> String {
         ),
     ];
     let description = format!(
-        "{} contributions in the past year, longest streak {} days, busiest day {} contributions.",
+        "{} contributions in the past year, longest streak {} days, busiest day {} contributions. Each tower of blocks is one week.",
         stats[0].0, stats[1].0, stats[2].0
     );
 
     let mut svg = String::new();
     let _ = write!(
         svg,
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-labelledby="t d" font-family="{font}">
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-labelledby="t d" font-family="'Arial Black','Helvetica Neue',Helvetica,Arial,sans-serif">
 <title id="t">GitHub activity of viggomeesters</title>
 <desc id="d">{description}</desc>
+{STYLE}<rect width="{width}" height="{height}" rx="18" fill="{PAPER}"/>
 "#
     );
 
-    let column = width as f64 / 3.0;
+    // Stat tiles.
+    let gap = 12.0;
+    let tile = (inner as f64 - 2.0 * gap) / 3.0;
     for (i, (value, label)) in stats.iter().enumerate() {
-        let x = (i as f64 * column).round();
+        let x = PAD as f64 + i as f64 * (tile + gap);
         let _ = writeln!(
             svg,
-            r#"<text x="{x}" y="40" font-size="40" font-weight="600" fill="{}" letter-spacing="-0.5">{value}</text>
-<text x="{x}" y="64" font-size="13" fill="{}">{label}</text>"#,
-            theme.text, theme.muted
+            r#"<g class="t" style="animation-delay:{:.2}s">"#,
+            i as f64 * 0.12
+        );
+        block(&mut svg, x, PAD as f64, tile, 82.0, 12.0, BLOCKS[i]);
+        let _ = writeln!(
+            svg,
+            r#"<text x="{:.1}" y="{}" font-size="34" font-weight="900" fill="{INK}" letter-spacing="-1">{value}</text>
+<text x="{:.1}" y="{}" font-size="12" font-weight="400" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" fill="{INK}">{label}</text>
+</g>"#,
+            x + 16.0,
+            PAD + 41,
+            x + 17.0,
+            PAD + 62
         );
     }
 
-    let grid_top = 96;
+    // Skyline: one tower per week, one colour per month, dropping in from the left.
+    let ground = PAD + 82 + 30 + MAX_BLOCKS * BLOCK;
+    for (column, tower) in card.towers.iter().enumerate() {
+        let x = (PAD + column * STEP) as f64;
+        for level in 0..tower.blocks {
+            let y = (ground - (level + 1) * BLOCK) as f64;
+            let delay = 0.4 + column as f64 * 0.035 + level as f64 * 0.06;
+            let _ = write!(svg, r#"<g class="b" style="animation-delay:{delay:.2}s">"#);
+            block(
+                &mut svg,
+                x,
+                y,
+                BLOCK as f64,
+                BLOCK as f64 - 1.0,
+                3.0,
+                BLOCKS[tower.month % BLOCKS.len()],
+            );
+            svg.push_str("</g>\n");
+        }
+    }
+    let _ = writeln!(
+        svg,
+        r#"<rect x="{PAD}" y="{ground}" width="{inner}" height="2" fill="{INK}"/>"#
+    );
     for (index, label) in &card.month_labels {
         let _ = writeln!(
             svg,
-            r#"<text x="{}" y="{}" font-size="11" fill="{}">{label}</text>"#,
-            index * STEP,
-            grid_top + 7 * STEP + 11,
-            theme.muted
+            r#"<text x="{}" y="{}" font-size="11" font-weight="400" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" fill="{SOFT_INK}">{label}</text>"#,
+            PAD + index * STEP,
+            ground + 17
         );
     }
-    for (column, week) in card.weeks.iter().enumerate() {
-        for (row, level) in week {
-            let _ = writeln!(
-                svg,
-                r#"<rect x="{}" y="{}" width="{CELL}" height="{CELL}" rx="3" fill="{}"/>"#,
-                column * STEP,
-                grid_top + row * STEP,
-                theme.levels[*level]
-            );
-        }
-    }
 
-    let bar_top = 246;
-    let opacities = [1.0, 0.78, 0.58, 0.42, 0.28];
-    let _ = writeln!(
-        svg,
-        r#"<clipPath id="bar"><rect x="0" y="{bar_top}" width="{width}" height="8" rx="4"/></clipPath>
-<g clip-path="url(#bar)">
-<rect x="0" y="{bar_top}" width="{width}" height="8" fill="{}"/>"#,
-        theme.rest
-    );
-    let mut x = 0.0;
-    for (i, share) in card.shares.iter().enumerate() {
-        let segment = share.fraction * width as f64;
-        let _ = writeln!(
-            svg,
-            r#"<rect x="{x:.1}" y="{bar_top}" width="{:.1}" height="8" fill="{}" fill-opacity="{}"/>"#,
-            (segment - 2.0).max(1.0),
-            theme.accent,
-            opacities[i.min(opacities.len() - 1)]
-        );
-        x += segment;
-    }
-    svg.push_str("</g>\n");
-
-    let mut entries: Vec<(String, Option<f64>)> = card
+    // Language bar: one block per language, sized by its share.
+    let bar_top = (ground + 34) as f64;
+    let mut segments: Vec<(String, f64, (&str, &str))> = card
         .shares
         .iter()
         .enumerate()
         .map(|(i, s)| {
-            (
-                escape(&format!("{} {}", s.name, percent(s.fraction))),
-                Some(opacities[i.min(opacities.len() - 1)]),
-            )
+            let label = format!("{} {}", s.name, percent(s.fraction));
+            (escape(&label), s.fraction, BLOCKS[i % BLOCKS.len()])
         })
         .collect();
     if card.rest_fraction >= 0.005 {
         let label = format!("Other {}", percent(card.rest_fraction));
-        entries.push((escape(&label), None));
+        segments.push((escape(&label), card.rest_fraction, REST));
     }
-    let mut x = 0.0;
-    for (label, opacity) in &entries {
-        let (fill, fill_opacity) = match opacity {
-            Some(value) => (theme.accent, *value),
-            None => (theme.rest, 1.0),
-        };
+    let shown: f64 = segments.iter().map(|s| s.1).sum();
+    let spacing = 3.0;
+    let usable = inner as f64 - spacing * segments.len().saturating_sub(1) as f64;
+    let widths = bar_widths(
+        segments.iter().map(|s| s.1 / shown.max(f64::EPSILON)),
+        usable,
+    );
+    let mut x = PAD as f64;
+    for ((_, _, colours), w) in segments.iter().zip(&widths) {
+        block(&mut svg, x, bar_top, *w, 16.0, 4.0, *colours);
+        x += w + spacing;
+    }
+    let mut x = PAD as f64;
+    for (label, _, colours) in &segments {
         let _ = writeln!(
             svg,
-            r#"<rect x="{x:.0}" y="272" width="10" height="10" rx="2" fill="{fill}" fill-opacity="{fill_opacity}"/>
-<text x="{:.0}" y="281" font-size="12" fill="{}">{label}</text>"#,
+            r#"<rect x="{x:.0}" y="{:.0}" width="10" height="10" rx="2" fill="{}"/>
+<text x="{:.0}" y="{:.0}" font-size="12" font-weight="400" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" fill="{INK}">{label}</text>"#,
+            bar_top + 28.0,
+            colours.0,
             x + 16.0,
-            theme.muted
+            bar_top + 37.0
         );
         x += 16.0 + label.chars().count() as f64 * 6.9 + 22.0;
     }
@@ -408,18 +461,12 @@ fn run(input: &Path, out_dir: &Path) -> Result<(), String> {
         ));
     }
     let card = build(&root.data.user);
-    if card.weeks.is_empty() {
+    if card.towers.is_empty() {
         return Err("input contains no contribution weeks".to_string());
     }
-    // Render both variants before writing either, so a failure cannot leave a mismatched pair.
-    let rendered = [&DARK, &LIGHT].map(|theme| {
-        let path = out_dir.join(format!("activity-{}.svg", theme.name));
-        (path, render(&card, theme))
-    });
-    for (path, svg) in &rendered {
-        fs::write(path, svg).map_err(|e| format!("write {}: {e}", path.display()))?;
-        println!("wrote {}", path.display());
-    }
+    let path = out_dir.join("activity.svg");
+    fs::write(&path, render(&card)).map_err(|e| format!("write {}: {e}", path.display()))?;
+    println!("wrote {}", path.display());
     println!(
         "{} contributions, longest streak {}, busiest day {}",
         card.total, card.longest_streak, card.busiest_day
@@ -449,12 +496,14 @@ mod tests {
     const SAMPLE: &str = r#"{"data":{"user":{
       "contributionsCollection":{"contributionCalendar":{"totalContributions":1234,"weeks":[
         {"contributionDays":[
-          {"date":"2026-01-25","weekday":0,"contributionCount":0},
-          {"date":"2026-01-26","weekday":1,"contributionCount":3},
-          {"date":"2026-01-27","weekday":2,"contributionCount":9}]},
+          {"date":"2026-01-25","contributionCount":0},
+          {"date":"2026-01-26","contributionCount":3},
+          {"date":"2026-01-27","contributionCount":9}]},
         {"contributionDays":[
-          {"date":"2026-02-01","weekday":0,"contributionCount":2},
-          {"date":"2026-02-02","weekday":1,"contributionCount":0}]}]}},
+          {"date":"2026-02-01","contributionCount":2},
+          {"date":"2026-02-02","contributionCount":0}]},
+        {"contributionDays":[
+          {"date":"2026-02-08","contributionCount":0}]}]}},
       "repositories":{"totalCount":2,"nodes":[
         {"languages":{"edges":[{"size":900,"node":{"name":"Rust"}},{"size":50,"node":{"name":"C++"}}]}},
         {"languages":{"edges":[{"size":50,"node":{"name":"A&B"}}]}}]}}}}"#;
@@ -472,14 +521,22 @@ mod tests {
     }
 
     #[test]
-    fn levels_follow_quartiles_of_active_days() {
-        let q = quartiles([0, 1, 2, 3, 4, 5, 6, 7, 8]);
-        assert_eq!(q, [3, 5, 7]);
-        let levels: Vec<usize> = [0, 1, 3, 4, 6, 7, 800].map(|c| level_index(c, q)).into();
-        assert_eq!(levels, [0, 1, 1, 2, 3, 3, 4]);
-        let tied = quartiles([1, 1, 1, 1, 1, 1, 9]);
-        assert_eq!(level_index(1, tied), 1, "an ordinary day stays light");
-        assert_eq!(level_index(9, tied), 4);
+    fn heights_follow_boundaries_of_active_values() {
+        let bounds = boundaries([0, 1, 2, 3, 4, 5, 6, 7, 8], 4);
+        assert_eq!(bounds, [3, 5, 7]);
+        let heights: Vec<usize> = [0, 1, 3, 4, 6, 7, 800].map(|v| height(v, &bounds)).into();
+        assert_eq!(heights, [0, 1, 1, 2, 3, 3, 4]);
+        let tied = boundaries([1, 1, 1, 1, 1, 1, 9], 4);
+        assert_eq!(height(1, &tied), 1, "an ordinary value stays low");
+        assert_eq!(height(9, &tied), 4);
+        assert_eq!(height(5, &boundaries([], 7)), 1);
+    }
+
+    #[test]
+    fn towers_never_exceed_the_maximum() {
+        let bounds = boundaries(1..=500, MAX_BLOCKS);
+        assert_eq!(bounds.len(), MAX_BLOCKS - 1);
+        assert_eq!(height(u64::MAX, &bounds), MAX_BLOCKS);
     }
 
     #[test]
@@ -496,6 +553,8 @@ mod tests {
         assert_eq!(card.total, 1234);
         assert_eq!(card.longest_streak, 3);
         assert_eq!(card.busiest_day, 9);
+        let towers: Vec<(usize, usize)> = card.towers.iter().map(|t| (t.blocks, t.month)).collect();
+        assert_eq!(towers, [(4, 0), (1, 1), (0, 1)], "weeks of 12, 2 and 0");
         assert_eq!(card.shares[0].name, "Rust");
         assert!((card.shares[0].fraction - 0.9).abs() < 1e-9);
         assert_eq!(card.shares[1].name, "A&B", "ties sort by name");
@@ -503,43 +562,46 @@ mod tests {
 
     #[test]
     fn output_is_escaped_and_free_of_bad_numbers() {
-        let card = sample();
-        for theme in [&DARK, &LIGHT] {
-            let svg = render(&card, theme);
-            assert!(svg.starts_with("<svg ") && svg.trim_end().ends_with("</svg>"));
-            assert!(svg.contains("A&amp;B 5%"));
-            assert!(!svg.contains("A&B"));
-            assert!(!svg.contains("NaN") && !svg.contains("inf"));
-            assert_eq!(svg.matches("<rect").count(), 5 + 2 + 3 + 3);
-        }
+        let svg = render(&sample());
+        assert!(svg.starts_with("<svg ") && svg.trim_end().ends_with("</svg>"));
+        assert!(svg.contains("A&amp;B 5%"));
+        assert!(!svg.contains("A&B"));
+        assert!(!svg.contains("NaN") && !svg.contains("inf\""));
+        assert_eq!(
+            svg.matches(r#"<g class="b""#).count(),
+            5,
+            "one group per block"
+        );
+        assert!(svg.contains("prefers-reduced-motion"));
+    }
+
+    #[test]
+    fn bar_segments_fill_the_width_exactly() {
+        let widths = bar_widths([0.84, 0.10, 0.03, 0.02, 0.005, 0.005], 780.0);
+        assert!((widths.iter().sum::<f64>() - 780.0).abs() < 1e-6);
+        assert!(widths.iter().all(|w| *w >= 6.0));
     }
 
     #[test]
     fn tiny_shares_stay_valid_xml() {
         let mut card = sample();
         card.shares[1].fraction = 0.001;
-        let svg = render(&card, &DARK);
+        let svg = render(&card);
         assert!(svg.contains("A&amp;B &lt;1%"));
         assert!(!svg.contains("<1%"));
     }
 
     #[test]
-    fn short_first_week_keeps_its_weekdays() {
-        let root: Root = serde_json::from_str(SAMPLE).expect("sample parses");
-        let mut user = root.data.user;
-        user.contributions_collection.contribution_calendar.weeks[0]
-            .contribution_days
-            .remove(0);
-        let rows: Vec<usize> = build(&user).weeks[0].iter().map(|(row, _)| *row).collect();
-        assert_eq!(rows, [1, 2]);
-    }
-
-    #[test]
     fn month_labels_need_room() {
-        let card = sample();
-        assert!(
-            card.month_labels.is_empty(),
-            "no label in the last two columns"
+        assert!(month_labels(&[0, 1, 1]).is_empty(), "no label at the end");
+        assert_eq!(
+            month_labels(&[0, 1, 1, 1, 2, 2, 2, 2]),
+            [(1, "Feb"), (4, "Mar")]
+        );
+        assert_eq!(
+            month_labels(&[0, 1, 2, 2, 2, 2, 2]),
+            [(1, "Feb")],
+            "too close is dropped"
         );
     }
 }
