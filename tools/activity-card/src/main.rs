@@ -1,7 +1,8 @@
 //! Renders the public GitHub activity card for the profile README.
 //!
 //! Input: the JSON answer to `query.graphql`. Output: `activity.svg`, an
-//! animated card in the toy-block style of viggomeesters.com. The query asks
+//! animated card in the toy-block style of viggomeesters.com: the name in
+//! letter blocks, odometer numbers and a crane that builds the year. The query asks
 //! for daily contribution counts and the language sizes of public, owned,
 //! non-fork repositories. It requests no repository names, so none can end up
 //! in the card.
@@ -123,6 +124,8 @@ struct Card {
     longest_streak: u64,
     busiest_day: u64,
     towers: Vec<Tower>,
+    /// Column of the busiest week, which gets the flag.
+    flag: Option<usize>,
     month_labels: Vec<(usize, &'static str)>,
     shares: Vec<Share>,
     rest_fraction: f64,
@@ -274,6 +277,12 @@ fn build(user: &User) -> Card {
         longest_streak: longest_streak(days().map(|d| d.contribution_count)),
         busiest_day: days().map(|d| d.contribution_count).max().unwrap_or(0),
         towers,
+        flag: week_totals
+            .iter()
+            .enumerate()
+            .filter(|(_, total)| **total > 0)
+            .max_by_key(|(index, total)| (**total, std::cmp::Reverse(*index)))
+            .map(|(index, _)| index),
         month_labels: month_labels(&months),
         shares,
         rest_fraction,
@@ -308,19 +317,114 @@ fn block(svg: &mut String, x: f64, y: f64, w: f64, h: f64, r: f64, colours: (&st
     );
 }
 
+/// Length of one animation loop, the moment the crane starts and how long it drives.
+const LOOP: f64 = 18.0;
+const CRANE_START: f64 = 1.3;
+const CRANE_DRIVE: f64 = 5.0;
+/// Where the crane's hook starts, left of the card, and how high it hangs above the ground.
+const CRANE_FROM: f64 = -70.0;
+const HOOK: usize = 100;
+
+const NAME: [&str; 2] = ["VIGGO", "MEESTERS"];
+const LETTER: f64 = 44.0;
+const TILE_TOP: usize = PAD + 44 + 16;
+const GROUND: usize = TILE_TOP + 82 + 46 + MAX_BLOCKS * BLOCK;
+const HEIGHT: usize = GROUND + 93;
+
 const STYLE: &str = r#"<style>
-.b{animation:drop 14s ease-out infinite backwards}
-.t{animation:pop 14s ease-out infinite backwards}
-@keyframes drop{0%{opacity:0;transform:translateY(-70px)}1%{opacity:1}5%{transform:translateY(0)}6%{transform:translateY(-3px)}7%,90%{opacity:1;transform:translateY(0)}94%,100%{opacity:0;transform:translateY(10px)}}
+.b{transform-box:fill-box;transform-origin:center;animation:drop 18s ease-out infinite backwards}
+.t{animation:pop 18s ease-out infinite backwards}
+.w{transform-box:view-box;animation:sway 18s ease-in-out infinite backwards}
+.c{animation:crane 18s linear infinite}
+.r{animation:roll 18s cubic-bezier(.15,.6,.3,1) infinite}
+@keyframes drop{0%{opacity:0;transform:translateY(var(--d)) rotate(var(--r));animation-timing-function:cubic-bezier(.5,0,1,.6)}.3%{opacity:1}2.2%{transform:translateY(0) rotate(0deg)}2.8%{transform:translateY(-3px) rotate(0deg)}3.4%,88%{opacity:1;transform:translateY(0) rotate(0deg)}92%,100%{opacity:0;transform:translateY(8px) rotate(0deg)}}
 @keyframes pop{0%{transform:translateY(6px)}3%{transform:translateY(-3px)}5%,100%{transform:translateY(0)}}
+@keyframes sway{0%,6%,100%{transform:rotate(0deg)}1.5%{transform:rotate(2.5deg)}3%{transform:rotate(-1.8deg)}4.5%{transform:rotate(1deg)}}
+@keyframes crane{0%,P0%{transform:translateX(X0px)}P1%,100%{transform:translateX(X1px)}}
+@keyframes roll{0%,P0%{transform:translateY(var(--h))}P1%,100%{transform:translateY(0)}}
 </style>
 "#;
 
+/// A small tilt for a falling block, the same on every run: -20 to 20 degrees.
+fn tilt(a: usize, b: usize) -> i64 {
+    ((a * 37 + b * 53) % 41) as i64 - 20
+}
+
+/// The moment the crane's hook is above `x`.
+fn hook_time(x: f64, crane_to: f64) -> f64 {
+    CRANE_START + (x - CRANE_FROM) / (crane_to - CRANE_FROM) * CRANE_DRIVE
+}
+
+/// One number as an odometer: every digit is a strip that rolls down to its
+/// final value. The final digit is the strip's resting position, so the right
+/// number shows whenever the animation does not run.
+fn odometer(svg: &mut String, value: &str, x: f64, baseline: f64, clip: usize) {
+    const LINE: usize = 40;
+    let _ = writeln!(svg, r#"<g clip-path="url(#n{clip})">"#);
+    let mut cx = x;
+    let mut position = 0;
+    for ch in value.chars() {
+        let Some(digit) = ch.to_digit(10) else {
+            let _ = writeln!(
+                svg,
+                r#"<text x="{:.1}" y="{baseline}" text-anchor="middle">{}</text>"#,
+                cx + 4.5,
+                escape(&ch.to_string())
+            );
+            cx += 9.0;
+            continue;
+        };
+        // The leading digit rolls up from zero once; the others make one extra turn.
+        let steps = digit as usize + if position == 0 { 0 } else { 10 };
+        let _ = write!(
+            svg,
+            r#"<g class="r" style="--h:-{}px"><text x="{:.1}" text-anchor="middle">"#,
+            steps * LINE,
+            cx + 10.5
+        );
+        for step in 0..=steps {
+            let shown = (digit as usize + 10 * steps - step) % 10;
+            let _ = write!(
+                svg,
+                r#"<tspan x="{:.1}" y="{:.0}">{shown}</tspan>"#,
+                cx + 10.5,
+                baseline + (step * LINE) as f64
+            );
+        }
+        svg.push_str("</text></g>\n");
+        cx += 21.0;
+        position += 1;
+    }
+    svg.push_str("</g>\n");
+}
+
+/// The crane, drawn with its hook at x = 0 and the ground at y = 0.
+fn crane(svg: &mut String) {
+    let (yellow, orange) = (BLOCKS[0].0, BLOCKS[3].0);
+    let top = -(HOOK as i64) - 26;
+    let jib = -(HOOK as i64) - 14;
+    let _ = writeln!(
+        svg,
+        r#"<g transform="translate(0 {GROUND})"><g class="c" transform="translate(-400 0)" stroke="{INK}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+<path d="M33 {top} L-5 {jib} M33 {top} L48 {jib}" fill="none" stroke-width="1"/>
+<rect x="30" y="{top}" width="6" height="{}" fill="{yellow}"/>
+<rect x="-6" y="{jib}" width="56" height="5" rx="1" fill="{yellow}"/>
+<path d="M0 {} V-{}" fill="none"/>
+<path d="M-3 -{HOOK} h6 v4 h-6 z" fill="{INK}"/>
+<rect x="19" y="-14" width="30" height="11" rx="3" fill="{orange}"/>
+<circle cx="26" cy="-3" r="3.5" fill="{INK}"/><circle cx="42" cy="-3" r="3.5" fill="{INK}"/>
+</g></g>"#,
+        -top - 12,
+        jib + 5,
+        HOOK
+    );
+}
+
 fn render(card: &Card) -> String {
     let columns = card.towers.len().max(1);
-    let inner = (columns * STEP - (STEP - BLOCK)).max(600);
+    let inner = (columns * STEP - (STEP - BLOCK)).max(700);
     let width = inner + 2 * PAD;
-    let height = 326;
+    let crane_to = width as f64 + 20.0;
     let stats = [
         (thousands(card.total), "contributions in the past year"),
         (
@@ -336,52 +440,108 @@ fn render(card: &Card) -> String {
         "{} contributions in the past year, longest streak {} days, busiest day {} contributions. Each tower of blocks is one week.",
         stats[0].0, stats[1].0, stats[2].0
     );
+    let style = STYLE
+        .replace("P0", &format!("{:.2}", CRANE_START / LOOP * 100.0))
+        .replace(
+            "P1",
+            &format!("{:.2}", (CRANE_START + CRANE_DRIVE) / LOOP * 100.0),
+        )
+        .replace("X0", &format!("{CRANE_FROM:.0}"))
+        .replace("X1", &format!("{crane_to:.0}"));
 
     let mut svg = String::new();
     let _ = write!(
         svg,
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-labelledby="t d" font-family="'Arial Black','Helvetica Neue',Helvetica,Arial,sans-serif">
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{HEIGHT}" viewBox="0 0 {width} {HEIGHT}" role="img" aria-labelledby="t d" font-family="'Arial Black','Helvetica Neue',Helvetica,Arial,sans-serif">
 <title id="t">GitHub activity of viggomeesters</title>
 <desc id="d">{description}</desc>
-{STYLE}<rect width="{width}" height="{height}" rx="18" fill="{PAPER}"/>
+{style}<rect width="{width}" height="{HEIGHT}" rx="18" fill="{PAPER}"/>
 "#
     );
 
-    // Stat tiles.
+    // The name in letter blocks, as on the site.
+    let mut x = PAD as f64;
+    let mut index = 0;
+    for word in NAME {
+        for letter in word.chars() {
+            let _ = write!(
+                svg,
+                r#"<g class="b n" style="animation-delay:{:.2}s;--d:-90px;--r:{}deg">"#,
+                0.1 + index as f64 * 0.07,
+                tilt(index, 3)
+            );
+            block(
+                &mut svg,
+                x,
+                PAD as f64,
+                LETTER,
+                LETTER,
+                8.0,
+                BLOCKS[index % BLOCKS.len()],
+            );
+            let _ = writeln!(
+                svg,
+                r#"<text x="{:.1}" y="{}" font-size="26" font-weight="900" text-anchor="middle" fill="{INK}">{letter}</text></g>"#,
+                x + LETTER / 2.0,
+                PAD + 29
+            );
+            x += LETTER + 5.0;
+            index += 1;
+        }
+        x += 17.0;
+    }
+
+    // Stat tiles with odometer numbers.
     let gap = 12.0;
     let tile = (inner as f64 - 2.0 * gap) / 3.0;
     for (i, (value, label)) in stats.iter().enumerate() {
         let x = PAD as f64 + i as f64 * (tile + gap);
         let _ = writeln!(
             svg,
-            r#"<g class="t" style="animation-delay:{:.2}s">"#,
+            r#"<clipPath id="n{i}"><rect x="{x:.1}" y="{}" width="{tile:.1}" height="38"/></clipPath>
+<g class="t" style="animation-delay:{:.2}s">"#,
+            TILE_TOP + 11,
             i as f64 * 0.12
         );
-        block(&mut svg, x, PAD as f64, tile, 82.0, 12.0, BLOCKS[i]);
+        block(&mut svg, x, TILE_TOP as f64, tile, 82.0, 12.0, BLOCKS[i]);
+        let _ = writeln!(svg, r#"<g font-size="34" font-weight="900" fill="{INK}">"#);
+        odometer(&mut svg, value, x + 14.0, (TILE_TOP + 41) as f64, i);
         let _ = writeln!(
             svg,
-            r#"<text x="{:.1}" y="{}" font-size="34" font-weight="900" fill="{INK}" letter-spacing="-1">{value}</text>
+            r#"</g>
 <text x="{:.1}" y="{}" font-size="12" font-weight="400" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" fill="{INK}">{label}</text>
 </g>"#,
-            x + 16.0,
-            PAD + 41,
             x + 17.0,
-            PAD + 62
+            TILE_TOP + 62
         );
     }
 
-    // Skyline: one tower per week, one colour per month, dropping in from the left.
-    let ground = PAD + 82 + 30 + MAX_BLOCKS * BLOCK;
+    // Skyline: the crane sets down one tower per week, one colour per month.
     for (column, tower) in card.towers.iter().enumerate() {
+        if tower.blocks == 0 {
+            continue;
+        }
         let x = (PAD + column * STEP) as f64;
+        let centre = x + BLOCK as f64 / 2.0;
+        let arrival = hook_time(centre, crane_to);
+        let _ = writeln!(
+            svg,
+            r#"<g class="w" style="transform-origin:{centre:.1}px {GROUND}px;animation-delay:{:.2}s">"#,
+            arrival + 0.4 + tower.blocks as f64 * 0.05
+        );
         for level in 0..tower.blocks {
-            let y = (ground - (level + 1) * BLOCK) as f64;
-            let delay = 0.4 + column as f64 * 0.035 + level as f64 * 0.06;
-            let _ = write!(svg, r#"<g class="b" style="animation-delay:{delay:.2}s">"#);
+            let top = GROUND - (level + 1) * BLOCK;
+            let _ = write!(
+                svg,
+                r#"<g class="b" style="animation-delay:{:.2}s;--d:-{}px;--r:{}deg">"#,
+                arrival + level as f64 * 0.05,
+                top.saturating_sub(GROUND - HOOK).max(6),
+                tilt(column, level)
+            );
             block(
                 &mut svg,
                 x,
-                y,
+                top as f64,
                 BLOCK as f64,
                 BLOCK as f64 - 1.0,
                 3.0,
@@ -389,22 +549,35 @@ fn render(card: &Card) -> String {
             );
             svg.push_str("</g>\n");
         }
+        if card.flag == Some(column) {
+            let top = (GROUND - tower.blocks * BLOCK) as f64;
+            let _ = writeln!(
+                svg,
+                r#"<g class="b f" style="animation-delay:{:.2}s;--d:-30px;--r:-25deg"><path d="M{centre:.1} {top:.0} v-15" stroke="{INK}" stroke-width="1.5" stroke-linecap="round"/><path d="M{:.1} {:.0} l10 3.5 l-10 3.5 z" fill="{}" stroke="{INK}" stroke-width="1" stroke-linejoin="round"/></g>"#,
+                arrival + 0.5 + tower.blocks as f64 * 0.05,
+                centre + 0.75,
+                top - 15.0,
+                BLOCKS[3].0
+            );
+        }
+        svg.push_str("</g>\n");
     }
     let _ = writeln!(
         svg,
-        r#"<rect x="{PAD}" y="{ground}" width="{inner}" height="2" fill="{INK}"/>"#
+        r#"<rect x="{PAD}" y="{GROUND}" width="{inner}" height="2" fill="{INK}"/>"#
     );
+    crane(&mut svg);
     for (index, label) in &card.month_labels {
         let _ = writeln!(
             svg,
             r#"<text x="{}" y="{}" font-size="11" font-weight="400" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" fill="{SOFT_INK}">{label}</text>"#,
             PAD + index * STEP,
-            ground + 17
+            GROUND + 17
         );
     }
 
     // Language bar: one block per language, sized by its share.
-    let bar_top = (ground + 34) as f64;
+    let bar_top = (GROUND + 34) as f64;
     let mut segments: Vec<(String, f64, (&str, &str))> = card
         .shares
         .iter()
@@ -573,9 +746,56 @@ mod tests {
         );
         assert!(svg.contains("@keyframes drop"));
         assert!(
+            !svg.contains("P0%") && !svg.contains("X1px"),
+            "placeholders are filled"
+        );
+        assert_eq!(
+            svg.matches(r#"class="b n""#).count(),
+            13,
+            "one block per letter"
+        );
+        assert_eq!(svg.matches(r#"class="b f""#).count(), 1, "one flag");
+        assert!(
             !svg.contains("prefers-reduced-motion"),
             "plays for everyone"
         );
+    }
+
+    #[test]
+    fn flag_marks_the_busiest_week() {
+        assert_eq!(sample().flag, Some(0));
+        let mut card = sample();
+        card.flag = None;
+        assert!(!render(&card).contains(r#"class="b f""#));
+    }
+
+    #[test]
+    fn odometer_rests_on_the_real_number() {
+        let mut svg = String::new();
+        odometer(&mut svg, "20,604", 0.0, 100.0, 0);
+        let resting: String = svg
+            .split("<tspan")
+            .skip(1)
+            .filter(|t| {
+                t.split('>')
+                    .next()
+                    .is_some_and(|attrs| attrs.contains(r#"y="100""#))
+            })
+            .filter_map(|t| t.split('>').nth(1)?.chars().next())
+            .collect();
+        assert_eq!(
+            resting, "20604",
+            "the first digit of every strip is the final one"
+        );
+        assert!(svg.contains(">,</text>"));
+        assert!(svg.contains("--h:-80px"), "leading 2 rolls two steps");
+        assert!(svg.contains("--h:-400px"), "a later 0 makes a full turn");
+    }
+
+    #[test]
+    fn crane_reaches_columns_in_order() {
+        let (early, late) = (hook_time(30.0, 900.0), hook_time(800.0, 900.0));
+        assert!(CRANE_START < early && early < late && late < CRANE_START + CRANE_DRIVE);
     }
 
     #[test]
