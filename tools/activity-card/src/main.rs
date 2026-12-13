@@ -196,13 +196,13 @@ fn escape(text: &str) -> String {
 
 /// A month label sits under the first week that starts in that month. Labels
 /// closer than three weeks to the previous one, in the first column or in the
-/// last two columns are dropped to avoid overlap and clipping.
+/// last column are dropped to avoid overlap and clipping.
 fn month_labels(months: &[usize]) -> Vec<(usize, &'static str)> {
     let mut labels: Vec<(usize, &'static str)> = Vec::new();
     let mut previous = None;
     for (index, month) in months.iter().enumerate() {
         if previous != Some(*month) {
-            let has_room = index > 0 && index + 2 < months.len();
+            let has_room = index > 0 && index + 1 < months.len();
             if has_room && labels.last().is_none_or(|(at, _)| index - at >= 3) {
                 labels.push((index, MONTHS[*month]));
             }
@@ -309,7 +309,7 @@ fn block(svg: &mut String, x: f64, y: f64, w: f64, h: f64, r: f64, colours: (&st
 }
 
 const STYLE: &str = r#"<style>
-.b{animation:drop 14s cubic-bezier(.3,1.3,.5,1) infinite backwards}
+.b{animation:drop 14s ease-out infinite backwards}
 .t{animation:pop 14s ease-out infinite backwards}
 @keyframes drop{0%{opacity:0;transform:translateY(-70px)}1%{opacity:1}5%{transform:translateY(0)}6%{transform:translateY(-3px)}7%,90%{opacity:1;transform:translateY(0)}94%,100%{opacity:0;transform:translateY(10px)}}
 @keyframes pop{0%{transform:translateY(6px)}3%{transform:translateY(-3px)}5%,100%{transform:translateY(0)}}
@@ -594,7 +594,7 @@ mod tests {
 
     #[test]
     fn month_labels_need_room() {
-        assert!(month_labels(&[0, 1, 1]).is_empty(), "no label at the end");
+        assert!(month_labels(&[0, 1]).is_empty(), "no label at the end");
         assert_eq!(
             month_labels(&[0, 1, 1, 1, 2, 2, 2, 2]),
             [(1, "Feb"), (4, "Mar")]

@@ -2,7 +2,7 @@
 
 Data & systems innovator · Netherlands
 
-[LinkedIn](https://www.linkedin.com/in/viggomeesters/) · [Website](https://viggomeesters.com) · [All projects](https://github.com/viggomeesters?tab=repositories)
+[LinkedIn](https://www.linkedin.com/in/viggomeesters/) · [All projects](https://github.com/viggomeesters?tab=repositories)
 
 ## GitHub activity
 
