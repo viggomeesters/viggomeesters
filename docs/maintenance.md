@@ -7,14 +7,22 @@ The card on the profile is a committed snapshot, `assets/activity.svg`, drawn by
 ### What it shows
 
 - **Contributions in the past year, longest streak and busiest day** come from GitHub's contribution calendar. Contributions are attributed activity of every kind (commits, pull requests, issues, reviews), not a commit count. The calendar can include private contributions, which the public profile already shows as anonymous daily counts while the profile setting "Private contributions" is on (verified on 13 December 2026: the public page reports the same total). If that setting is turned off, do not refresh the card from an owner token.
-- **The skyline** has one tower per week, coloured by month. A tower is one to seven blocks high: the active weeks of the period are split into seven equally large groups by their weekly total. GitHub's own levels are relative to the busiest day, which flattens the picture when one day is extreme.
+- **The name** is spelled in letter blocks, in the colour order of the site.
+- **The skyline** has one tower per week, coloured by month. The flag marks the week with the most contributions. A tower is one to seven blocks high: the active weeks of the period are split into seven equally large groups by their weekly total. GitHub's own levels are relative to the busiest day, which flattens the picture when one day is extreme.
 - **Languages** are byte shares across public, owned, non-fork repositories. They describe repository contents, not proficiency or time spent.
 
 The query in [`tools/activity-card/query.graphql`](../tools/activity-card/query.graphql) asks for daily counts and language sizes only. It requests no repository names, so none can appear in the card.
 
 ### Animation
 
-The blocks drop into place from left to right, stay for about twelve seconds, fade out and start again. It is plain CSS inside the SVG, which GitHub plays in a README image; there is no script and no GIF. The animation plays for every reader, also with reduced motion enabled; that is the owner's choice of 13 December 2026, and the card has no `prefers-reduced-motion` rule. The movement is small and slow: blocks fall about 70 pixels once per loop. Without animation support the finished card is shown still. The three numbers never disappear.
+One loop takes 18 seconds:
+
+1. The name drops in as letter blocks, as on the site.
+2. A small crane drives along the ground line and sets down one tower per week. The blocks tumble from its hook, bounce once, and each tower sways briefly after landing.
+3. Meanwhile the three numbers roll up like an odometer, from zero to their real value.
+4. A flag lands on the busiest week. The finished card stays for about ten seconds, then the blocks fade out ahead of the crane's next pass.
+
+It is plain CSS inside the SVG, which GitHub plays in a README image; there is no script and no GIF. The animation plays for every reader, also with reduced motion enabled; that is the owner's choice of 13 December 2026, and the card has no `prefers-reduced-motion` rule. While the numbers roll, the real values are not readable; they are always in the image description. Without animation support the finished card with the real numbers is shown still and the crane stays out of view.
 
 ### Refresh
 
