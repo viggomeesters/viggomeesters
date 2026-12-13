@@ -6,6 +6,6 @@ Data & systems innovator · Netherlands
 
 ## GitHub activity
 
-![Public GitHub metrics for viggomeesters](assets/metrics-2026-11-16.svg)
+![Public GitHub metrics for viggomeesters](assets/metrics-2026-12-13.svg)
 
-Public activity snapshot · 16 November 2026 · [Source and refresh](docs/maintenance.md)
+Public activity snapshot · 13 December 2026 · [Source and refresh](docs/maintenance.md)
