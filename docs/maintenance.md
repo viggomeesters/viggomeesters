@@ -1,20 +1,32 @@
 # Profile maintenance
 
-## Metrics snapshot
+## Activity card
 
-Generated on **13 December 2026** by [lowlighter/Metrics v3.34](https://github.com/lowlighter/metrics/tree/65836723097537a54cd8eb90f61839426b4266b6), commit `65836723097537a54cd8eb90f61839426b4266b6`. This is a committed snapshot, not a live service. It uses the classic template, public owned repositories (including forks), their reported language bytes, and the full-year isometric contribution calendar.
+The card on the profile is a committed snapshot, drawn by the small Rust program in [`tools/activity-card`](../tools/activity-card). It comes in two variants, `assets/activity-dark.svg` and `assets/activity-light.svg`; the README lets GitHub pick the one that matches the reader's colour scheme. There is no hosted process, GitHub Action or scheduled refresh.
 
-Language proportions describe repository contents, not proficiency or time spent. GitHub contributions are attributed activity, not every commit present in repository history. The calendar may include anonymized private contributions already exposed by the public profile; it contains no private repository names or content. Metrics aligns its yearly calendar to whole weeks, so its period begins about one year before the generation date and ends on that date.
+### What it shows
 
-The shared service returned HTTP 500 during preparation of the first snapshot (16 November 2026). Each snapshot is rendered locally using upstream Metrics, existing Node.js and an existing headless Chrome installation. There is no hosted process, GitHub Action or scheduled refresh.
+- **Contributions in the past year, longest streak and busiest day** come from GitHub's contribution calendar. Contributions are attributed activity of every kind (commits, pull requests, issues, reviews), not a commit count. The calendar can include private contributions, which the public profile already shows as anonymous daily counts.
+- **Calendar shades** are quartiles of the active days in the period, so the four shades are spread evenly. GitHub's own levels are relative to the busiest day, which flattens the picture when one day is extreme.
+- **Languages** are byte shares across public, owned, non-fork repositories. They describe repository contents, not proficiency or time spent.
 
-### Manual refresh
+The query in [`tools/activity-card/query.graphql`](../tools/activity-card/query.graphql) asks for daily counts and language sizes only. It requests no repository names, so none can appear in the card.
 
-1. Clone `https://github.com/lowlighter/metrics.git` and check out `65836723097537a54cd8eb90f61839426b4266b6` in an isolated temporary directory, outside this profile repository.
-2. Apply [`metrics-public-only.patch`](metrics-public-only.patch) with `git apply /absolute/path/to/metrics-public-only.patch`. This bounded adaptation of existing upstream JavaScript/GraphQL restricts repository queries to `privacy: PUBLIC` and owned repositories; disables broad fallback, account contribution-history search, contributed-repository listing and package queries; and retains only calendar colors in the base query. The unmodified isocalendar plugin requests dates, colors and anonymized daily contribution counts. The patch also corrects the upstream calendar labels from “commits” to “contributions”; the data covers all contribution types. No renderer, chart or statistic is reimplemented.
-3. Install the pinned upstream dependencies with `npm ci --ignore-scripts --omit=dev --omit=optional --no-audit --no-fund`, then `npm install --ignore-scripts --no-save --omit=dev --no-audit --no-fund @googlemaps/google-maps-services-js@3.3.36`. Upstream statically imports its Google Maps optional dependency even when its plugin is off, so that dependency must be present. Build upstream `sharp` with `npm rebuild sharp --foreground-scripts --no-audit --no-fund`. Use an existing headless browser via `PUPPETEER_BROWSER_PATH`; do not install an app or run a web service for refresh.
-4. Invoke the upstream local CLI `node source/app/action/index.mjs` with these input environment values: `USER=viggomeesters`, `BASE=metadata`, `REPOSITORIES=100`, `REPOSITORIES_FORKS=yes`, `REPOSITORIES_AFFILIATIONS=owner`, `PLUGIN_LANGUAGES=yes`, `PLUGIN_LANGUAGES_LIMIT=5`, `PLUGIN_ISOCALENDAR=yes`, `PLUGIN_ISOCALENDAR_DURATION=full-year`, `CONFIG_TIMEZONE=Europe/Amsterdam`, `CONFIG_DISPLAY=large`, `CONFIG_ANIMATIONS=no`, `OUTPUT_ACTION=none`, `USE_PREBUILT_IMAGE=no`, `USE_MOCKED_DATA=no`, `DEBUG=no`, `DEBUG_PRINT=no`, `CLEAN_WORKFLOWS=no`, `RETRIES=1`, `RETRIES_DELAY=0`, `PLUGINS_ERRORS_FATAL=yes`. Prefix every input name with `INPUT_`.
-5. Supply existing GitHub authentication only in the process environment as `INPUT_TOKEN`, never in a file, command log or repository. Do not create a new token or broaden scopes. Keep debug output disabled. Point `INPUT_FILENAME` at an explicit temporary destination relative to the upstream CLI's `/renders` output root. A `../` path can target an existing isolated temporary directory without creating `/renders`.
-6. Verify that the output is valid SVG, has no plugin errors, private information or credentials, and renders correctly. Replace the dated file in `assets/` (currently `assets/metrics-2026-12-13.svg`), rename it to the new date, update the visible snapshot date and this provenance, then review the diff through an Issue and PR. Run the local output and render checks; do not add GitHub Actions.
+### Refresh
 
-Changes to this profile are Markdown and existing image assets. No new executable helper code is shipped; the patch records only the necessary privacy adaptation of the existing upstream renderer.
+```sh
+scripts/refresh.sh
+```
+
+This fetches the data with the existing `gh` login, renders both variants into `assets/` and prints the three headline numbers. Then:
+
+1. Update the numbers in the image description and the snapshot date in `README.md`.
+2. Run `scripts/check.sh`.
+3. Look at both variants in a browser, on a dark and a light background.
+4. Review the diff through an Issue and a pull request.
+
+Do not create a token or widen scopes for a refresh. Build output goes to `~/.cache/viggomeesters/`, outside the repository.
+
+### History
+
+Until 13 December 2026 the profile showed a render of lowlighter/Metrics v3.34 with a local public-only patch. That render, its patch and its licence notice were removed when this card replaced it; they remain in the Git history.
