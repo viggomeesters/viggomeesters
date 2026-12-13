@@ -558,7 +558,7 @@ fn render(card: &Card) -> String {
             let top = (GROUND - tower.blocks * BLOCK) as f64;
             let _ = writeln!(
                 svg,
-                r#"<g class="b f" style="animation-delay:{:.2}s;--d:-30px;--r:-25deg"><path d="M{centre:.1} {top:.0} v-15" stroke="{INK}" stroke-width="1.5" stroke-linecap="round"/><path d="M{:.1} {:.0} l10 3.5 l-10 3.5 z" fill="{}" stroke="{INK}" stroke-width="1" stroke-linejoin="round"/></g>"#,
+                r#"<g class="b f" style="animation-delay:{:.2}s;--d:-14px;--r:-25deg"><path d="M{centre:.1} {top:.0} v-15" stroke="{INK}" stroke-width="1.5" stroke-linecap="round"/><path d="M{:.1} {:.0} l10 3.5 l-10 3.5 z" fill="{}" stroke="{INK}" stroke-width="1" stroke-linejoin="round"/></g>"#,
                 arrival + 0.5 + tower.blocks as f64 * 0.05,
                 centre + 0.75,
                 top - 15.0,

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="849" height="386" viewBox="0 0 849 386" role="img" aria-labelledby="t d" font-family="'Arial Black','Helvetica Neue',Helvetica,Arial,sans-serif">
 <title id="t">GitHub activity of viggomeesters</title>
-<desc id="d">20,652 contributions in the past year, longest streak 160 days, busiest day 862 contributions. Each tower of blocks is one week.</desc>
+<desc id="d">20,656 contributions in the past year, longest streak 160 days, busiest day 862 contributions. Each tower of blocks is one week.</desc>
 <style>
 .b{transform-box:fill-box;transform-origin:center;animation:drop 18s ease-out infinite backwards}
 .t{animation:pop 18s ease-out infinite backwards}
@@ -52,7 +52,7 @@
 <text x="88.5" y="129" text-anchor="middle">,</text>
 <g class="r" style="--h:-640px"><text x="103.5" text-anchor="middle"><tspan x="103.5" y="129">6</tspan><tspan x="103.5" y="169">5</tspan><tspan x="103.5" y="209">4</tspan><tspan x="103.5" y="249">3</tspan><tspan x="103.5" y="289">2</tspan><tspan x="103.5" y="329">1</tspan><tspan x="103.5" y="369">0</tspan><tspan x="103.5" y="409">9</tspan><tspan x="103.5" y="449">8</tspan><tspan x="103.5" y="489">7</tspan><tspan x="103.5" y="529">6</tspan><tspan x="103.5" y="569">5</tspan><tspan x="103.5" y="609">4</tspan><tspan x="103.5" y="649">3</tspan><tspan x="103.5" y="689">2</tspan><tspan x="103.5" y="729">1</tspan><tspan x="103.5" y="769">0</tspan></text></g>
 <g class="r" style="--h:-600px"><text x="124.5" text-anchor="middle"><tspan x="124.5" y="129">5</tspan><tspan x="124.5" y="169">4</tspan><tspan x="124.5" y="209">3</tspan><tspan x="124.5" y="249">2</tspan><tspan x="124.5" y="289">1</tspan><tspan x="124.5" y="329">0</tspan><tspan x="124.5" y="369">9</tspan><tspan x="124.5" y="409">8</tspan><tspan x="124.5" y="449">7</tspan><tspan x="124.5" y="489">6</tspan><tspan x="124.5" y="529">5</tspan><tspan x="124.5" y="569">4</tspan><tspan x="124.5" y="609">3</tspan><tspan x="124.5" y="649">2</tspan><tspan x="124.5" y="689">1</tspan><tspan x="124.5" y="729">0</tspan></text></g>
-<g class="r" style="--h:-480px"><text x="145.5" text-anchor="middle"><tspan x="145.5" y="129">2</tspan><tspan x="145.5" y="169">1</tspan><tspan x="145.5" y="209">0</tspan><tspan x="145.5" y="249">9</tspan><tspan x="145.5" y="289">8</tspan><tspan x="145.5" y="329">7</tspan><tspan x="145.5" y="369">6</tspan><tspan x="145.5" y="409">5</tspan><tspan x="145.5" y="449">4</tspan><tspan x="145.5" y="489">3</tspan><tspan x="145.5" y="529">2</tspan><tspan x="145.5" y="569">1</tspan><tspan x="145.5" y="609">0</tspan></text></g>
+<g class="r" style="--h:-640px"><text x="145.5" text-anchor="middle"><tspan x="145.5" y="129">6</tspan><tspan x="145.5" y="169">5</tspan><tspan x="145.5" y="209">4</tspan><tspan x="145.5" y="249">3</tspan><tspan x="145.5" y="289">2</tspan><tspan x="145.5" y="329">1</tspan><tspan x="145.5" y="369">0</tspan><tspan x="145.5" y="409">9</tspan><tspan x="145.5" y="449">8</tspan><tspan x="145.5" y="489">7</tspan><tspan x="145.5" y="529">6</tspan><tspan x="145.5" y="569">5</tspan><tspan x="145.5" y="609">4</tspan><tspan x="145.5" y="649">3</tspan><tspan x="145.5" y="689">2</tspan><tspan x="145.5" y="729">1</tspan><tspan x="145.5" y="769">0</tspan></text></g>
 </g>
 </g>
 <text x="45.0" y="150" font-size="12" font-weight="400" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" fill="#242621">contributions in the past year</text>
@@ -500,7 +500,7 @@
 </g>
 <g class="s" style="animation-delay:5.98s;--d:78px;--r:-17deg"><rect x="748.0" y="202.0" width="13.0" height="12.0" rx="3" fill="#7db0c8"/><rect x="748.0" y="202.0" width="13.0" height="10.0" rx="3" fill="#a0cfe5"/>
 </g>
-<g class="b f" style="animation-delay:6.53s;--d:-30px;--r:-25deg"><path d="M754.5 202 v-15" stroke="#242621" stroke-width="1.5" stroke-linecap="round"/><path d="M755.2 187 l10 3.5 l-10 3.5 z" fill="#f89877" stroke="#242621" stroke-width="1" stroke-linejoin="round"/></g>
+<g class="b f" style="animation-delay:6.53s;--d:-14px;--r:-25deg"><path d="M754.5 202 v-15" stroke="#242621" stroke-width="1.5" stroke-linecap="round"/><path d="M755.2 187 l10 3.5 l-10 3.5 z" fill="#f89877" stroke="#242621" stroke-width="1" stroke-linejoin="round"/></g>
 </g>
 <g class="w" style="transform-origin:769.5px 293px;animation-delay:6.51s">
 <g class="s" style="animation-delay:5.76s;--d:0px;--r:-11deg"><rect x="763.0" y="280.0" width="13.0" height="12.0" rx="3" fill="#7db0c8"/><rect x="763.0" y="280.0" width="13.0" height="10.0" rx="3" fill="#a0cfe5"/>
