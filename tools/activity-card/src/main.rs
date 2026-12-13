@@ -313,8 +313,6 @@ const STYLE: &str = r#"<style>
 .t{animation:pop 14s ease-out infinite backwards}
 @keyframes drop{0%{opacity:0;transform:translateY(-70px)}1%{opacity:1}5%{transform:translateY(0)}6%{transform:translateY(-3px)}7%,90%{opacity:1;transform:translateY(0)}94%,100%{opacity:0;transform:translateY(10px)}}
 @keyframes pop{0%{transform:translateY(6px)}3%{transform:translateY(-3px)}5%,100%{transform:translateY(0)}}
-@keyframes fade{0%{opacity:0}5%,90%{opacity:1}94%,100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.b{animation-name:fade;animation-timing-function:ease}.t{animation:none}}
 </style>
 "#;
 
@@ -573,7 +571,11 @@ mod tests {
             5,
             "one group per block"
         );
-        assert!(svg.contains("prefers-reduced-motion:reduce){.b{animation-name:fade"));
+        assert!(svg.contains("@keyframes drop"));
+        assert!(
+            !svg.contains("prefers-reduced-motion"),
+            "plays for everyone"
+        );
     }
 
     #[test]

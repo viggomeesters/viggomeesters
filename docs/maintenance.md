@@ -14,7 +14,7 @@ The query in [`tools/activity-card/query.graphql`](../tools/activity-card/query.
 
 ### Animation
 
-The blocks drop into place from left to right, stay for about twelve seconds, fade out and start again. It is plain CSS inside the SVG, which GitHub plays in a README image; there is no script and no GIF. Readers who ask for reduced motion (`prefers-reduced-motion`) get a calm version: the blocks fade in from left to right without falling or bouncing, and the tiles stay still. Without animation support the finished card is shown still. The three numbers never disappear.
+The blocks drop into place from left to right, stay for about twelve seconds, fade out and start again. It is plain CSS inside the SVG, which GitHub plays in a README image; there is no script and no GIF. The animation plays for every reader, also with reduced motion enabled; that is the owner's choice of 13 December 2026, and the card has no `prefers-reduced-motion` rule. The movement is small and slow: blocks fall about 70 pixels once per loop. Without animation support the finished card is shown still. The three numbers never disappear.
 
 ### Refresh
 

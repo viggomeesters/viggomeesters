@@ -1,18 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="849" height="326" viewBox="0 0 849 326" role="img" aria-labelledby="t d" font-family="'Arial Black','Helvetica Neue',Helvetica,Arial,sans-serif">
 <title id="t">GitHub activity of viggomeesters</title>
-<desc id="d">20,598 contributions in the past year, longest streak 160 days, busiest day 862 contributions. Each tower of blocks is one week.</desc>
+<desc id="d">20,604 contributions in the past year, longest streak 160 days, busiest day 862 contributions. Each tower of blocks is one week.</desc>
 <style>
 .b{animation:drop 14s ease-out infinite backwards}
 .t{animation:pop 14s ease-out infinite backwards}
 @keyframes drop{0%{opacity:0;transform:translateY(-70px)}1%{opacity:1}5%{transform:translateY(0)}6%{transform:translateY(-3px)}7%,90%{opacity:1;transform:translateY(0)}94%,100%{opacity:0;transform:translateY(10px)}}
 @keyframes pop{0%{transform:translateY(6px)}3%{transform:translateY(-3px)}5%,100%{transform:translateY(0)}}
-@keyframes fade{0%{opacity:0}5%,90%{opacity:1}94%,100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.b{animation-name:fade;animation-timing-function:ease}.t{animation:none}}
 </style>
 <rect width="849" height="326" rx="18" fill="#f7f6ee"/>
 <g class="t" style="animation-delay:0.00s">
 <rect x="28.0" y="28.0" width="256.3" height="82.0" rx="12" fill="#d6b030"/><rect x="28.0" y="28.0" width="256.3" height="77.0" rx="12" fill="#fbd54d"/>
-<text x="44.0" y="69" font-size="34" font-weight="900" fill="#242621" letter-spacing="-1">20,598</text>
+<text x="44.0" y="69" font-size="34" font-weight="900" fill="#242621" letter-spacing="-1">20,604</text>
 <text x="45.0" y="90" font-size="12" font-weight="400" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" fill="#242621">contributions in the past year</text>
 </g>
 <g class="t" style="animation-delay:0.12s">
@@ -418,8 +416,8 @@
 <text x="658" y="248" font-size="11" font-weight="400" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" fill="#51534c">Oct</text>
 <text x="718" y="248" font-size="11" font-weight="400" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" fill="#51534c">Nov</text>
 <text x="793" y="248" font-size="11" font-weight="400" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" fill="#51534c">Dec</text>
-<rect x="28.0" y="265.0" width="660.2" height="16.0" rx="4" fill="#d6b030"/><rect x="28.0" y="265.0" width="660.2" height="13.3" rx="4" fill="#fbd54d"/>
-<rect x="691.2" y="265.0" width="78.7" height="16.0" rx="4" fill="#9480c9"/><rect x="691.2" y="265.0" width="78.7" height="13.3" rx="4" fill="#b4a1e5"/>
+<rect x="28.0" y="265.0" width="660.1" height="16.0" rx="4" fill="#d6b030"/><rect x="28.0" y="265.0" width="660.1" height="13.3" rx="4" fill="#fbd54d"/>
+<rect x="691.1" y="265.0" width="78.8" height="16.0" rx="4" fill="#9480c9"/><rect x="691.1" y="265.0" width="78.8" height="13.3" rx="4" fill="#b4a1e5"/>
 <rect x="772.9" y="265.0" width="23.9" height="16.0" rx="4" fill="#7cab79"/><rect x="772.9" y="265.0" width="23.9" height="13.3" rx="4" fill="#9dca9a"/>
 <rect x="799.8" y="265.0" width="12.2" height="16.0" rx="4" fill="#d87755"/><rect x="799.8" y="265.0" width="12.2" height="13.3" rx="4" fill="#f89877"/>
 <rect x="815.0" y="265.0" width="6.0" height="16.0" rx="4" fill="#7db0c8"/><rect x="815.0" y="265.0" width="6.0" height="13.3" rx="4" fill="#a0cfe5"/>
