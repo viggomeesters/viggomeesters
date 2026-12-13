@@ -52,11 +52,14 @@ struct Week {
 #[serde(rename_all = "camelCase")]
 struct Day {
     date: String,
+    weekday: usize,
     contribution_count: u64,
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Repositories {
+    total_count: usize,
     nodes: Vec<Repository>,
 }
 
@@ -125,7 +128,8 @@ struct Card {
     total: u64,
     longest_streak: u64,
     busiest_day: u64,
-    weeks: Vec<Vec<usize>>,
+    /// Per week: (weekday row, shade level).
+    weeks: Vec<Vec<(usize, usize)>>,
     month_labels: Vec<(usize, &'static str)>,
     shares: Vec<Share>,
     rest_fraction: f64,
@@ -133,7 +137,9 @@ struct Card {
 
 /// Quartile boundaries of the active days. GitHub's own levels are relative
 /// to the busiest day, which flattens the calendar when one day is extreme;
-/// quartiles of the active days spread the four shades evenly.
+/// quartiles of the active days spread the four shades. A day gets a darker
+/// shade only when it is strictly above a boundary, so tied boundaries never
+/// push an ordinary day to the top.
 fn quartiles(counts: impl IntoIterator<Item = u64>) -> [u64; 3] {
     let mut active: Vec<u64> = counts.into_iter().filter(|c| *c > 0).collect();
     active.sort_unstable();
@@ -147,7 +153,7 @@ fn level_index(count: u64, quartiles: [u64; 3]) -> usize {
     if count == 0 {
         0
     } else {
-        1 + quartiles.iter().filter(|q| count >= **q).count()
+        1 + quartiles.iter().filter(|q| count > **q).count()
     }
 }
 
@@ -207,7 +213,8 @@ fn month_labels(weeks: &[Week]) -> Vec<(usize, &'static str)> {
             continue;
         };
         if previous != Some(month) {
-            if index > 0 && labels.last().is_none_or(|(at, _)| index - at >= 3) {
+            let has_room = index > 0 && index + 2 < weeks.len();
+            if has_room && labels.last().is_none_or(|(at, _)| index - at >= 3) {
                 labels.push((index, MONTHS[month]));
             }
             previous = Some(month);
@@ -254,7 +261,12 @@ fn build(user: &User) -> Card {
             .map(|week| {
                 week.contribution_days
                     .iter()
-                    .map(|d| level_index(d.contribution_count, quartiles))
+                    .map(|d| {
+                        (
+                            d.weekday.min(6),
+                            level_index(d.contribution_count, quartiles),
+                        )
+                    })
                     .collect()
             })
             .collect(),
@@ -315,7 +327,7 @@ fn render(card: &Card, theme: &Theme) -> String {
         );
     }
     for (column, week) in card.weeks.iter().enumerate() {
-        for (row, level) in week.iter().enumerate() {
+        for (row, level) in week {
             let _ = writeln!(
                 svg,
                 r#"<rect x="{}" y="{}" width="{CELL}" height="{CELL}" rx="3" fill="{}"/>"#,
@@ -355,13 +367,14 @@ fn render(card: &Card, theme: &Theme) -> String {
         .enumerate()
         .map(|(i, s)| {
             (
-                format!("{} {}", escape(&s.name), percent(s.fraction)),
+                escape(&format!("{} {}", s.name, percent(s.fraction))),
                 Some(opacities[i.min(opacities.len() - 1)]),
             )
         })
         .collect();
     if card.rest_fraction >= 0.005 {
-        entries.push((format!("Other {}", percent(card.rest_fraction)), None));
+        let label = format!("Other {}", percent(card.rest_fraction));
+        entries.push((escape(&label), None));
     }
     let mut x = 0.0;
     for (label, opacity) in &entries {
@@ -386,14 +399,25 @@ fn render(card: &Card, theme: &Theme) -> String {
 fn run(input: &Path, out_dir: &Path) -> Result<(), String> {
     let text = fs::read_to_string(input).map_err(|e| format!("read {}: {e}", input.display()))?;
     let root: Root = serde_json::from_str(&text).map_err(|e| format!("parse input: {e}"))?;
+    let repositories = &root.data.user.repositories;
+    if repositories.total_count > repositories.nodes.len() {
+        return Err(format!(
+            "{} public repositories but only {} in the input; add pagination to query.graphql",
+            repositories.total_count,
+            repositories.nodes.len()
+        ));
+    }
     let card = build(&root.data.user);
     if card.weeks.is_empty() {
         return Err("input contains no contribution weeks".to_string());
     }
-    for theme in [&DARK, &LIGHT] {
+    // Render both variants before writing either, so a failure cannot leave a mismatched pair.
+    let rendered = [&DARK, &LIGHT].map(|theme| {
         let path = out_dir.join(format!("activity-{}.svg", theme.name));
-        fs::write(&path, render(&card, theme))
-            .map_err(|e| format!("write {}: {e}", path.display()))?;
+        (path, render(&card, theme))
+    });
+    for (path, svg) in &rendered {
+        fs::write(path, svg).map_err(|e| format!("write {}: {e}", path.display()))?;
         println!("wrote {}", path.display());
     }
     println!(
@@ -425,13 +449,13 @@ mod tests {
     const SAMPLE: &str = r#"{"data":{"user":{
       "contributionsCollection":{"contributionCalendar":{"totalContributions":1234,"weeks":[
         {"contributionDays":[
-          {"date":"2026-01-25","contributionCount":0},
-          {"date":"2026-01-26","contributionCount":3},
-          {"date":"2026-01-27","contributionCount":9}]},
+          {"date":"2026-01-25","weekday":0,"contributionCount":0},
+          {"date":"2026-01-26","weekday":1,"contributionCount":3},
+          {"date":"2026-01-27","weekday":2,"contributionCount":9}]},
         {"contributionDays":[
-          {"date":"2026-02-01","contributionCount":2},
-          {"date":"2026-02-02","contributionCount":0}]}]}},
-      "repositories":{"nodes":[
+          {"date":"2026-02-01","weekday":0,"contributionCount":2},
+          {"date":"2026-02-02","weekday":1,"contributionCount":0}]}]}},
+      "repositories":{"totalCount":2,"nodes":[
         {"languages":{"edges":[{"size":900,"node":{"name":"Rust"}},{"size":50,"node":{"name":"C++"}}]}},
         {"languages":{"edges":[{"size":50,"node":{"name":"A&B"}}]}}]}}}}"#;
 
@@ -451,9 +475,11 @@ mod tests {
     fn levels_follow_quartiles_of_active_days() {
         let q = quartiles([0, 1, 2, 3, 4, 5, 6, 7, 8]);
         assert_eq!(q, [3, 5, 7]);
-        let levels: Vec<usize> = [0, 1, 3, 5, 7, 800].map(|c| level_index(c, q)).into();
-        assert_eq!(levels, [0, 1, 2, 3, 4, 4]);
-        assert_eq!(level_index(4, quartiles([])), 4);
+        let levels: Vec<usize> = [0, 1, 3, 4, 6, 7, 800].map(|c| level_index(c, q)).into();
+        assert_eq!(levels, [0, 1, 1, 2, 3, 3, 4]);
+        let tied = quartiles([1, 1, 1, 1, 1, 1, 9]);
+        assert_eq!(level_index(1, tied), 1, "an ordinary day stays light");
+        assert_eq!(level_index(9, tied), 4);
     }
 
     #[test]
@@ -489,8 +515,31 @@ mod tests {
     }
 
     #[test]
-    fn month_label_marks_the_first_week_of_a_new_month() {
+    fn tiny_shares_stay_valid_xml() {
+        let mut card = sample();
+        card.shares[1].fraction = 0.001;
+        let svg = render(&card, &DARK);
+        assert!(svg.contains("A&amp;B &lt;1%"));
+        assert!(!svg.contains("<1%"));
+    }
+
+    #[test]
+    fn short_first_week_keeps_its_weekdays() {
+        let root: Root = serde_json::from_str(SAMPLE).expect("sample parses");
+        let mut user = root.data.user;
+        user.contributions_collection.contribution_calendar.weeks[0]
+            .contribution_days
+            .remove(0);
+        let rows: Vec<usize> = build(&user).weeks[0].iter().map(|(row, _)| *row).collect();
+        assert_eq!(rows, [1, 2]);
+    }
+
+    #[test]
+    fn month_labels_need_room() {
         let card = sample();
-        assert_eq!(card.month_labels, vec![(1, "Feb")]);
+        assert!(
+            card.month_labels.is_empty(),
+            "no label in the last two columns"
+        );
     }
 }

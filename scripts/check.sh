@@ -17,4 +17,13 @@ done
 for path in $(grep -o 'assets/[A-Za-z0-9._-]*' "$root/README.md" | sort -u); do
   [ -f "$root/$path" ] || { echo "check: README references missing $path" >&2; exit 1; }
 done
+total=$(sed -n 's/.*<desc id="d">\([0-9,]*\) contributions.*/\1/p' "$root/assets/activity-light.svg")
+if [ -z "$total" ] || ! grep -q "$total contributions" "$root/README.md"; then
+  echo "check: README image description does not match the card total ($total)" >&2
+  exit 1
+fi
+if cmp -s "$root/assets/activity-dark.svg" "$root/assets/activity-light.svg"; then
+  echo "check: dark and light variants are identical" >&2
+  exit 1
+fi
 echo "check: ok"

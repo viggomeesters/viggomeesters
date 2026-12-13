@@ -6,12 +6,14 @@ query ($login: String!) {
         weeks {
           contributionDays {
             date
+            weekday
             contributionCount
           }
         }
       }
     }
     repositories(first: 100, ownerAffiliations: OWNER, privacy: PUBLIC, isFork: false) {
+      totalCount
       nodes {
         languages(first: 20, orderBy: { field: SIZE, direction: DESC }) {
           edges {
