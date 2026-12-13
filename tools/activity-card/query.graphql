@@ -6,7 +6,6 @@ query ($login: String!) {
         weeks {
           contributionDays {
             date
-            weekday
             contributionCount
           }
         }

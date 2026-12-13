@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fetch public activity data with the existing gh login and render both card variants.
+# Fetch public activity data with the existing gh login and render the card.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/viggomeesters"
