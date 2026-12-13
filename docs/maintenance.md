@@ -18,7 +18,7 @@ The query in [`tools/activity-card/query.graphql`](../tools/activity-card/query.
 One loop takes 18 seconds:
 
 1. The name drops in as letter blocks, as on the site.
-2. A small truck drives along the ground line. Behind its tailgate the blocks hop off and stack up from the ground, one tower per week, and each tower sways briefly once it stands.
+2. A dump truck drives along the ground line with its bed tipped up, loaded with the same blocks. They spill from the open tailgate and arc into place, one tower per week, and each tower sways briefly once it stands.
 3. Meanwhile the three numbers roll up like an odometer, from zero to their real value.
 4. A flag lands on the busiest week. The finished card stays for about ten seconds, then the blocks fade out ahead of the truck's next pass.
 

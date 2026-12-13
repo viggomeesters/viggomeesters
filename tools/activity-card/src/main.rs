@@ -2,7 +2,7 @@
 //!
 //! Input: the JSON answer to `query.graphql`. Output: `activity.svg`, an
 //! animated card in the toy-block style of viggomeesters.com: the name in
-//! letter blocks, odometer numbers and a truck that delivers the year. The query asks
+//! letter blocks, odometer numbers and a dump truck that tips out the year. The query asks
 //! for daily contribution counts and the language sizes of public, owned,
 //! non-fork repositories. It requests no repository names, so none can end up
 //! in the card.
@@ -321,8 +321,10 @@ fn block(svg: &mut String, x: f64, y: f64, w: f64, h: f64, r: f64, colours: (&st
 const LOOP: f64 = 18.0;
 const TRUCK_START: f64 = 1.3;
 const TRUCK_DRIVE: f64 = 5.0;
-/// Where the truck's tailgate starts, left of the card.
-const TRUCK_FROM: f64 = -60.0;
+/// Where the truck's tailgate starts, far enough left that the whole truck is off the card.
+const TRUCK_FROM: f64 = -116.0;
+/// Height above the ground at which blocks leave the tipped bed.
+const LIP: i64 = 28;
 
 const NAME: [&str; 2] = ["VIGGO", "MEESTERS"];
 const LETTER: f64 = 44.0;
@@ -336,11 +338,13 @@ const STYLE: &str = r#"<style>
 .w{transform-box:view-box;animation:sway 18s ease-in-out infinite backwards}
 .s{transform-box:fill-box;transform-origin:center;animation:toss 18s ease-out infinite backwards}
 .c{animation:drive 18s linear infinite}
+.k{animation:tip .35s ease-in-out infinite alternate}
 .r{animation:roll 18s cubic-bezier(.15,.6,.3,1) infinite}
 @keyframes drop{0%{opacity:0;transform:translateY(var(--d)) rotate(var(--r));animation-timing-function:cubic-bezier(.5,0,1,.6)}.3%{opacity:1}2.2%{transform:translateY(0) rotate(0deg)}2.8%{transform:translateY(-3px) rotate(0deg)}3.4%,88%{opacity:1;transform:translateY(0) rotate(0deg)}92%,100%{opacity:0;transform:translateY(8px) rotate(0deg)}}
 @keyframes pop{0%{transform:translateY(6px)}3%{transform:translateY(-3px)}5%,100%{transform:translateY(0)}}
 @keyframes sway{0%,6%,100%{transform:rotate(0deg)}1.5%{transform:rotate(2.5deg)}3%{transform:rotate(-1.8deg)}4.5%{transform:rotate(1deg)}}
-@keyframes toss{0%{opacity:0;transform:translateY(var(--d)) rotate(var(--r));animation-timing-function:cubic-bezier(.2,.9,.3,1)}.3%{opacity:1}2.2%{transform:translateY(-4px) rotate(0deg)}3%,88%{opacity:1;transform:translateY(0) rotate(0deg)}92%,100%{opacity:0;transform:translateY(8px) rotate(0deg)}}
+@keyframes toss{0%{opacity:0;transform:translate(8px,var(--d)) rotate(var(--r))}.3%{opacity:1}1.2%{transform:translate(3px,calc(var(--d) * .35 - 12px)) rotate(calc(var(--r) * .4))}2.4%{transform:translate(0px,0px) rotate(0deg)}2.9%{transform:translate(0px,-3px) rotate(0deg)}3.4%,88%{opacity:1;transform:translate(0px,0px) rotate(0deg)}92%,100%{opacity:0;transform:translate(0px,8px) rotate(0deg)}}
+@keyframes tip{0%{transform:rotate(-20deg)}100%{transform:rotate(-24deg)}}
 @keyframes drive{0%,P0%{transform:translateX(X0px)}P1%,100%{transform:translateX(X1px)}}
 @keyframes roll{0%,P0%{transform:translateY(var(--h))}P1%,100%{transform:translateY(0)}}
 </style>
@@ -399,28 +403,46 @@ fn odometer(svg: &mut String, value: &str, x: f64, baseline: f64, clip: usize) {
     svg.push_str("</g>\n");
 }
 
-/// The truck, drawn with its tailgate at x = 0 and the ground at y = 0, driving right.
+/// The dump truck, drawn with the rear of its bed at x = 0 and the ground at
+/// y = 0, driving right. The bed is tipped up and shakes while it unloads; its
+/// load is the same blocks the skyline is made of.
 fn truck(svg: &mut String) {
-    let cargo: String = [(3, 1), (12, 2), (21, 5)]
-        .iter()
-        .map(|(x, colour)| {
-            format!(
-                r#"<rect x="{x}" y="-19" width="8" height="8" rx="2" fill="{}" stroke-width="1"/>"#,
-                BLOCKS[*colour].0
-            )
-        })
-        .collect();
+    let load: String = [
+        (6, -35, 1),
+        (18, -36, 2),
+        (30, -35, 5),
+        (42, -36, 4),
+        (54, -35, 0),
+        (12, -46, 3),
+        (25, -47, 0),
+        (38, -46, 1),
+        (50, -45, 2),
+    ]
+    .iter()
+    .map(|(x, y, colour)| {
+        format!(
+            r#"<rect x="{x}" y="{y}" width="11" height="11" rx="2.5" fill="{}" stroke-width="1"/>"#,
+            BLOCKS[*colour].0
+        )
+    })
+    .collect();
+    let (yellow, orange, blue) = (BLOCKS[0].0, BLOCKS[3].0, BLOCKS[4].0);
     let _ = writeln!(
         svg,
-        r#"<g transform="translate(0 {GROUND})"><g class="c" transform="translate(-400 0)" stroke="{INK}" stroke-width="1.5" stroke-linejoin="round">
-{cargo}
-<rect x="0" y="-11" width="31" height="5" rx="1" fill="{INK}"/>
-<rect x="31" y="-23" width="17" height="17" rx="4" fill="{}"/>
-<rect x="38" y="-20" width="7" height="7" rx="1.5" fill="{}" stroke-width="1"/>
-<circle cx="8" cy="-3.5" r="4" fill="{INK}"/><circle cx="39" cy="-3.5" r="4" fill="{INK}"/>
-<circle cx="8" cy="-3.5" r="1.2" fill="{PAPER}" stroke="none"/><circle cx="39" cy="-3.5" r="1.2" fill="{PAPER}" stroke="none"/>
-</g></g>"#,
-        BLOCKS[3].0, BLOCKS[4].0
+        r#"<g transform="translate(0 {GROUND})"><g class="c" transform="translate(-500 0)" stroke="{INK}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+<path d="M44 -18 L38 -36" stroke-width="4"/>
+<g transform="translate(0 -22)"><g class="k" transform="rotate(-20)">
+{load}
+<rect x="0" y="-25" width="70" height="25" rx="2" fill="{yellow}"/>
+<path d="M70 -25 h8 M12 -25 v25 M35 -25 v25 M58 -25 v25" fill="none" stroke-width="1"/>
+<path d="M0 -25 L-11 -6" fill="none" stroke-width="2.5"/>
+</g></g>
+<rect x="-2" y="-22" width="100" height="7" rx="2" fill="{INK}"/>
+<rect x="72" y="-54" width="30" height="34" rx="7" fill="{orange}"/>
+<rect x="83" y="-48" width="14" height="13" rx="2.5" fill="{blue}" stroke-width="1"/>
+<circle cx="15" cy="-9" r="9" fill="{INK}"/><circle cx="80" cy="-9" r="9" fill="{INK}"/>
+<circle cx="15" cy="-9" r="3" fill="{PAPER}" stroke="none"/><circle cx="80" cy="-9" r="3" fill="{PAPER}" stroke="none"/>
+</g></g>"#
     );
 }
 
@@ -520,8 +542,8 @@ fn render(card: &Card) -> String {
         );
     }
 
-    // Skyline: the truck drops off one tower per week, one colour per month. Blocks
-    // hop off at ground level behind the tailgate and stack up.
+    // Skyline: the dump truck tips out one tower per week, one colour per month.
+    // Blocks leave the bed at the height of its lip and arc into their place.
     for (column, tower) in card.towers.iter().enumerate() {
         if tower.blocks == 0 {
             continue;
@@ -540,7 +562,7 @@ fn render(card: &Card) -> String {
                 svg,
                 r#"<g class="s" style="animation-delay:{:.2}s;--d:{}px;--r:{}deg">"#,
                 arrival + level as f64 * 0.05,
-                level * BLOCK,
+                ((level + 1) * BLOCK) as i64 - LIP,
                 tilt(column, level)
             );
             block(
@@ -750,6 +772,14 @@ mod tests {
             "one group per block"
         );
         assert!(svg.contains("@keyframes drop"));
+        assert!(
+            svg.contains(r#"class="c" transform="translate(-500 0)""#),
+            "truck parked out of view"
+        );
+        assert!(
+            svg.contains("--d:-15px") && svg.contains("--d:24px"),
+            "blocks start at the lip"
+        );
         assert!(
             !svg.contains("P0%") && !svg.contains("X1px"),
             "placeholders are filled"
